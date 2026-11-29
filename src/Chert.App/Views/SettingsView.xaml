@@ -1206,15 +1206,25 @@
 
                                 <Image Width="170" Height="170" Stretch="Uniform"
 
+                                       Visibility="{Binding MusicPlayer.LoginQrDataUrl, Converter={StaticResource NonEmptyToVis}}"
+
                                        Source="{Binding MusicPlayer.LoginQrDataUrl, Converter={StaticResource DataUrlToImage}}"/>
 
                                 <TextBlock Text="{Binding MusicPlayer.LoginStatusText}" FontSize="11" Opacity="0.8"
 
                                            TextAlignment="Center" Margin="0,8,0,8" MaxWidth="200" TextWrapping="Wrap"/>
 
-                                <Button Content="{theme:Loc music.api_cancel}" Command="{Binding ApiCancelLoginCommand}"
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
 
-                                        Padding="10,4" HorizontalAlignment="Center"/>
+                                    <Button Content="{theme:Loc dl.retry}" Command="{Binding ApiLoginCommand}"
+
+                                            Padding="10,4" Margin="0,0,8,0"/>
+
+                                    <Button Content="{theme:Loc music.api_cancel}" Command="{Binding ApiCancelLoginCommand}"
+
+                                            Padding="10,4"/>
+
+                                </StackPanel>
 
                             </StackPanel>
 

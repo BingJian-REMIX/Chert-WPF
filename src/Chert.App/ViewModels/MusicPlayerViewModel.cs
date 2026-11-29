@@ -1537,7 +1537,10 @@ public class MusicPlayerViewModel : ObservableObject
             }
         }
         catch (OperationCanceledException) { /* 用户取消 */ }
-        catch (MusicApiException ex) { LoginStatusText = ex.Message; }
+        catch (MusicApiException ex)
+        {
+            LoginStatusText = ex.Message + "\n若使用 localhost 地址，请先启动对应后端服务并确认端口。";
+        }
         catch { LoginStatusText = "登录失败，请重试"; }
         finally
         {
