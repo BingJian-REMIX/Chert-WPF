@@ -55,6 +55,7 @@ public class LanLinkViewModel : ObservableObject
     private string _localEndpoint = "";
     private string _joinEndpoint = "";
     private string _inviteCode = "";
+    private BitmapSource? _inviteCodeQr;
     private string _inviteSummary = "";
     private string _linkStunServer = "";
     private LanPeerCard? _selected;
@@ -196,8 +197,16 @@ public class LanLinkViewModel : ObservableObject
         set
         {
             if (!SetField(ref _inviteCode, value)) return;
+            if (string.IsNullOrEmpty(value)) InviteCodeQr = null;
             OnPropertyChanged(nameof(HasInvite));
         }
+    }
+
+    /// <summary>CHERT1 邀请码的二维码：Win10 等不支持 P2P 的机器也能扫码分享局域网邀请。</summary>
+    public BitmapSource? InviteCodeQr
+    {
+        get => _inviteCodeQr;
+        set => SetField(ref _inviteCodeQr, value);
     }
 
     /// <summary>邀请码旁的说明：校验码 + 有效期。</summary>
@@ -208,6 +217,10 @@ public class LanLinkViewModel : ObservableObject
     }
 
     public bool HasInvite => _inviteCode.Length > 0;
+
+    /// <summary>P2P 不可用时给出明确原因，避免用户只看到「二维码没出来」。</summary>
+    public string P2PUnsupportedText =>
+        P2PLinkService.PlatformSupported ? "" : P2PTunnel.UnsupportedReason;
 
     // ===== 广域网直连 =====
 
@@ -687,10 +700,13 @@ public class LanLinkViewModel : ObservableObject
         }.Encode();
 
         InviteCode = code;
+        InviteCodeQr = QrCodeService.Render(code);
         var fingerprint = LanInviteCode.TryDecode(code, out var parsed, out _) ? parsed!.Fingerprint : "";
         InviteSummary = $"{LocaleManager.T("lan.check")} {fingerprint} · " +
                         string.Format(LocaleManager.T("lan.invite_valid"), (int)LanInviteCode.Ttl.TotalMinutes);
-        StatusText = LocaleManager.T("lan.invite_ready");
+        StatusText = InviteCodeQr is null
+            ? LocaleManager.T("lan.invite_ready") + "（二维码生成失败，请手动复制邀请码）"
+            : LocaleManager.T("lan.invite_ready");
     }
 
     private void CopyInvite()

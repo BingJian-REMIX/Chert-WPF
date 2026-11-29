@@ -1507,11 +1507,14 @@ public class MusicPlayerViewModel : ObservableObject
         try
         {
             LoginStatusText = "正在获取二维码…";
+            LoginPanelVisible = true;
+            LoginQrDataUrl = "";
             var session = await Online.CreateQrLoginAsync(cts.Token);
             _loginKey = session.Key;
             LoginQrDataUrl = ResolveQrImage(session);
-            LoginPanelVisible = true;
-            LoginStatusText = "请用手机扫描下方二维码";
+            LoginStatusText = string.IsNullOrWhiteSpace(LoginQrDataUrl)
+                ? "数据源未返回二维码，请检查服务地址或切换为网易云 API"
+                : "请用手机扫描下方二维码";
 
             // 轮询节奏 1.5s：太快会被服务端限流，太慢用户会觉得「点了没反应」
             while (!cts.IsCancellationRequested)

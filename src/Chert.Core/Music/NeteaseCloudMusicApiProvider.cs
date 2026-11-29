@@ -70,7 +70,9 @@ public sealed class NeteaseCloudMusicApiProvider : IOnlineMusicLoginProvider
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new MusicApiException("网易云 API 服务不可达：" + ex.Message);
+            var inner = ex.InnerException?.Message;
+            var detail = string.IsNullOrWhiteSpace(inner) ? ex.Message : ex.Message + " → " + inner;
+            throw new MusicApiException("网易云 API 服务不可达：" + detail, inner: ex);
         }
 
         try

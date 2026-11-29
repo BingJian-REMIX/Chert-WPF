@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
+using Chert.Core.Profiles;
 
 namespace Chert.Core.Music;
 
@@ -21,6 +22,9 @@ namespace Chert.Core.Music;
 /// </summary>
 public sealed class MetingMusicProvider : IOnlineMusicProvider
 {
+    /// <summary>默认公共实例不可达时的备用实例（仅默认地址才回退，不替用户配置的地址做主）。</summary>
+    private static readonly string[] PublicFallbacks = { "https://api.injahow.cn/meting/" };
+
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly MusicApiPlatform _platform;
@@ -102,7 +106,36 @@ public sealed class MetingMusicProvider : IOnlineMusicProvider
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new MusicApiException("在线音源服务不可达：" + ex.Message);
+            var last = ex;
+            var triedFallback = false;
+
+            // 默认实例的证书链在某些 Windows 环境会被判不可信；备用实例由另一家 CA 签发，
+            // 能在不改系统根证书的前提下绕过。用户自填的地址绝不自动换，避免偷偷换源。
+            if (string.Equals(_baseUrl.TrimEnd('/'), MusicApiPrefs.DefaultMetingUrl.TrimEnd('/'),
+                    StringComparison.OrdinalIgnoreCase)
+                && url.StartsWith(_baseUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var fallback in PublicFallbacks)
+                {
+                    triedFallback = true;
+                    try
+                    {
+                        return await _http.GetStringAsync(fallback + url[_baseUrl.Length..], ct)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception altEx) when (altEx is HttpRequestException or TaskCanceledException)
+                    {
+                        last = altEx;
+                    }
+                }
+            }
+
+            var inner = last.InnerException?.Message;
+            var detail = string.IsNullOrWhiteSpace(inner) ? last.Message : last.Message + " → " + inner;
+            throw new MusicApiException(
+                "在线音源服务不可达" + (triedFallback ? "（已尝试备用实例）" : "") + "：" + detail,
+                inner: last);
         }
     }
 

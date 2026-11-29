@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
 
@@ -17,6 +18,10 @@ namespace Chert.App.Converters;
 /// </summary>
 public sealed class DataUrlToImageConverter : IValueConverter
 {
+    // 二维码图片地址有时来自自建服务，直接给 BitmapImage(Uri) 会静默失败；
+    // 先下载字节再解码，失败原因留在 catch，不至于把设置页绑定系统拖崩。
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not string s || string.IsNullOrWhiteSpace(s)) return Binding.DoNothing;
@@ -32,23 +37,41 @@ public sealed class DataUrlToImageConverter : IValueConverter
                 if (!meta.Contains("base64", StringComparison.OrdinalIgnoreCase)) return Binding.DoNothing;
 
                 var bytes = System.Convert.FromBase64String(s[(comma + 1)..]);
-                var img = new BitmapImage();
-                // OnLoad：立刻读完再关流，否则 MemoryStream 被 using 掉后图片取不到像素
-                img.BeginInit();
-                img.CacheOption = BitmapCacheOption.OnLoad;
-                img.StreamSource = new MemoryStream(bytes);
-                img.EndInit();
-                img.Freeze();
-                return img;
+                return BytesToImage(bytes);
             }
 
-            // 也允许直接给 http(s) 图片地址
-            return new BitmapImage(new Uri(s));
+            // 也允许直接给 http(s) 图片地址：下载后再解码，避免 WPF 异步 URI 加载失败时只剩空白。
+            if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || s.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    return BytesToImage(Http.GetByteArrayAsync(s).GetAwaiter().GetResult());
+                }
+                catch
+                {
+                    return new BitmapImage(new Uri(s));
+                }
+            }
+
+            return Binding.DoNothing;
         }
         catch
         {
             return Binding.DoNothing;
         }
+    }
+
+    private static BitmapImage BytesToImage(byte[] bytes)
+    {
+        var img = new BitmapImage();
+        // OnLoad：立刻读完再关流，否则 MemoryStream 被回收后图片取不到像素
+        img.BeginInit();
+        img.CacheOption = BitmapCacheOption.OnLoad;
+        img.StreamSource = new MemoryStream(bytes);
+        img.EndInit();
+        img.Freeze();
+        return img;
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

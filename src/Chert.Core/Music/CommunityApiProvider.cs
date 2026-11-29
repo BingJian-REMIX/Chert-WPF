@@ -88,7 +88,9 @@ public sealed class CommunityApiProvider : IOnlineMusicLoginProvider
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new MusicApiException(_profile.DisplayName + " 服务不可达：" + ex.Message);
+            var inner = ex.InnerException?.Message;
+            var detail = string.IsNullOrWhiteSpace(inner) ? ex.Message : ex.Message + " → " + inner;
+            throw new MusicApiException(_profile.DisplayName + " 服务不可达：" + detail, inner: ex);
         }
 
         try
