@@ -1898,6 +1898,8 @@ public class SettingsViewModel : ObservableObject
 
     public ICommand AutoDetectJavaCommand { get; }
 
+    public ICommand BrowseJavaCommand { get; }
+
     public ICommand RefreshAccountsCommand { get; }
 
     public ICommand SetActiveAccountCommand { get; }
@@ -1945,6 +1947,8 @@ public class SettingsViewModel : ObservableObject
         SaveCommand = new RelayCommand(_ => Save());
 
         AutoDetectJavaCommand = new AsyncRelayCommand(_ => AutoDetectJavaAsync());
+
+        BrowseJavaCommand = new RelayCommand(_ => BrowseJava());
 
         RefreshAccountsCommand = new RelayCommand(_ => RefreshAccounts());
 
@@ -3007,6 +3011,28 @@ public class SettingsViewModel : ObservableObject
 
 
         StatusMessage = "已保存设置";
+
+    }
+
+
+
+    /// <summary>手动指定 java.exe：未出现在检测结果中的路径也会立即加入下拉。</summary>
+
+    private void BrowseJava()
+
+    {
+
+        var exe = UIService.PickFile("Java 可执行文件|java.exe|所有文件|*.*", "选择 java.exe");
+
+        if (string.IsNullOrWhiteSpace(exe)) return;
+
+        JavaPath = exe;
+
+        if (!DetectedJavas.Any(c => string.Equals(c.Key, exe, StringComparison.OrdinalIgnoreCase)))
+
+            DetectedJavas.Insert(0, new JavaChoice { Key = exe, Display = $"手动指定 · {exe}" });
+
+        StatusMessage = $"已指定 Java：{exe}，点击保存后生效";
 
     }
 

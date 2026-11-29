@@ -314,6 +314,8 @@
                                       SelectedValue="{Binding JavaPath, UpdateSourceTrigger=PropertyChanged}"
                                       ToolTip="{Binding JavaPath}"/>
 
+                            <Button Content="{theme:Loc btn.browse}" Command="{Binding BrowseJavaCommand}" Width="70" Margin="8,0,0,0" Padding="0,2"/>
+
                             <Button Content="{theme:Loc settings.auto_detect}" Command="{Binding AutoDetectJavaCommand}" Width="80" Margin="8,0,0,0" Padding="0,2"/>
 
                         </StackPanel>
