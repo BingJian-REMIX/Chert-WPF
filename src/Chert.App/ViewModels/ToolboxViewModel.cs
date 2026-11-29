@@ -102,6 +102,7 @@ public class ToolboxViewModel : ObservableObject
     {
         var items = new (string Id, string Icon, string Title, Func<UserControl> Factory)[]
         {
+            ("qa",         "\U00002753", "使用指南 Q&A",  () => new QaView()),
             ("log",        "\U0001F4CB", "日志管理",     () => new LogView()),
             ("saves",      "\U0001F4BE", "存档管理",     () => new SavesView()),
             ("screenshot", "\U0001F4F7", "截图管理",     () => new ScreenshotView()),

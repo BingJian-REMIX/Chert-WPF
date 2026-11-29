@@ -500,6 +500,10 @@ public static class LocaleManager
 
   ""tool.group.other"": ""其他"",
 
+  ""tool.qa"": ""使用指南 Q&A"",
+
+  ""tool.group.qa"": ""使用指南"",
+
   ""settings.general"": ""通用"",
 
   ""settings.launch"": ""启动"",
@@ -2831,6 +2835,10 @@ public static class LocaleManager
 
   ""tool.group.other"": ""Other"",
 
+  ""tool.qa"": ""User Guide / Q&A"",
+
+  ""tool.group.qa"": ""Guide"",
+
   ""settings.general"": ""General"",
 
   ""settings.launch"": ""Launch"",
@@ -5159,6 +5167,10 @@ public static class LocaleManager
   ""tool.group.dev"": ""開發工具"",
 
   ""tool.group.other"": ""其他"",
+
+  ""tool.qa"": ""使用指南 Q&A"",
+
+  ""tool.group.qa"": ""使用指南"",
 
   ""settings.general"": ""通用"",
 
