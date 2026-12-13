@@ -666,9 +666,15 @@
 
                         <TextBlock Text="{theme:Loc settings.max_concurrent}" VerticalAlignment="Center" Width="90"/>
 
-                        <TextBox Text="{Binding MaxConcurrentDownloads, UpdateSourceTrigger=PropertyChanged}" Width="80"
+                        <Slider Minimum="1" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True"
 
-                                 Background="{DynamicResource InputBackground}" Foreground="{DynamicResource InputForeground}" BorderBrush="{DynamicResource InputBorder}"/>
+                                Value="{Binding MaxConcurrentDownloads, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+
+                                Width="150" VerticalAlignment="Center" Margin="2,0,0,0"/>
+
+                        <TextBlock Text="{Binding MaxConcurrentDownloads}" VerticalAlignment="Center"
+
+                                   Margin="10,0,0,0" MinWidth="22" Foreground="{DynamicResource InputForeground}"/>
 
                     </StackPanel>
 
