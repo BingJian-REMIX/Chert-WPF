@@ -1,3 +1,12 @@
+# ============================================================
+#  换行符统一策略（2026-12-13 定稿）
+#  仓库内一律以 LF 存储，检出也走 LF。任何编辑器写入 CRLF 都不会
+#  再产生「整文件重写」的伪 diff。新增文本文件无需额外配置。
+#  ★ 不要改成 eol=crlf：tools/*.sh 在 Git Bash 下必须是 LF，
+#    否则报 bad interpreter: /usr/bin/env: No such file。
+# ============================================================
+* text=auto eol=lf
+
 # 备份快照与历史归档不含一手源码，排除语言统计，避免仓库被误识别为 HTML
 dist/** linguist-vendored
 history/** linguist-vendored
@@ -5,3 +14,6 @@ history/** linguist-vendored
 # 让 .sln / .csproj 等正确归类
 *.cs linguist-language=C#
 
+# 二进制资源：不参与换行转换与文本 diff
+*.png binary
+*.ico binary

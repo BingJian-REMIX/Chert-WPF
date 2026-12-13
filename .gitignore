@@ -46,3 +46,6 @@ Directory.Build.user.props
 
 # 运行时从托管根下发的规则库缓存（内置规则已足够，缺文件时自动回退），不入库
 updates/datapack-conflict-rules.json
+
+# 本地临时目录：一次性脚本、探针、抓包与中间产物，不入库
+_tmp/
