@@ -4,7 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Chert.App.Services;
 using Chert.Core.Lan;
-using Chert.Core.Lan.P2P;
+using Pumice.P2P;
 using Chert.Core.Localization;
 using Chert.Core.Mvvm;
 using Chert.Core.Profiles;

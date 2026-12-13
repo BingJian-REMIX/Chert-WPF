@@ -5,6 +5,22 @@ MCLCS 的 WPF 界面仅能在 **Windows** 上编译运行。核心逻辑（`Cher
 
 ---
 
+## 仓库布局（必须）
+
+内网穿透模块已抽成独立仓库 [Pumice-P2P](https://github.com/RLRS-Studio/Pumice-P2P)
+（STUN、NAT 探测、UDP 打洞、QUIC 隧道），本仓库通过 `ProjectReference` 引用它。
+克隆时两者**必须并列放在同一父目录**：
+
+```
+工作目录\
+├── MCLCS-WPF-clean\   ← 本仓库
+└── Pumice-P2P\        ← 穿透库
+```
+
+缺了同级目录，`dotnet build` 会直接报找不到项目文件。穿透库本身只依赖 BCL，无 NuGet 包。
+
+---
+
 ## 环境要求
 
 - Windows 10 / 11

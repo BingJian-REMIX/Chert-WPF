@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Chert.Core;
-using Chert.Core.Lan.P2P;
+using Pumice.P2P;
 using Chert.Core.Profiles;
 using Chert.Core.Utils;
 
@@ -193,7 +193,7 @@ public sealed class P2PLinkService : IDisposable
         _peerOffer = offer;
         PeerCode = offer!.Encode();
 
-        if (offer.McPort <= 0)
+        if (offer.TargetPort <= 0)
             StatusText = "提示：对方没带上 MC 端口，连接可能失败 —— 让他先点「读取本机端口」再生成邀请码。";
 
         if (!await CollectCandidatesAsync(tryUpnp, manualExternalIp)) return false;
@@ -498,9 +498,9 @@ public sealed class P2PLinkService : IDisposable
             PublicKey = _identity!.PublicKey,
             Candidates = candidates.Select(x => x.Uri).ToList(),
             DeviceName = Environment.MachineName,
-            McVersion = mcVersion ?? "",
-            WorldName = worldName ?? "",
-            McPort = mcPort,
+            AppVersion = mcVersion ?? "",
+            Label = worldName ?? "",
+            TargetPort = mcPort,
             Fingerprint = _identity.Fingerprint
         };
     }

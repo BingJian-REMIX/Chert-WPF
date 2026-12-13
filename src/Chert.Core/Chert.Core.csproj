@@ -25,4 +25,15 @@
     <AssemblyMetadata Include="CurseForgeApiKey" Value="$(CurseForgeApiKey)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      内网穿透（STUN / NAT 探测 / UDP 打洞 / QUIC 隧道）已抽成独立仓库 Pumice-P2P，
+      与本仓库并列克隆（..\..\..\Pumice-P2P）。源码只有一份，避免两处实现走样。
+      克隆时两者必须放在同一父目录下：
+        Claw\MCLCS-WPF-clean\
+        Claw\Pumice-P2P\
+    -->
+    <ProjectReference Include="..\..\..\Pumice-P2P\src\Pumice.P2P\Pumice.P2P.csproj" />
+  </ItemGroup>
+
 </Project>
