@@ -26,6 +26,11 @@ public enum P2PStage
     CodeReady,
     Punching,
     Connecting,
+    /// <summary>
+    /// 房主侧：QUIC 端口已经开好，但对方还没连进来。
+    /// 必须和 <see cref="Ready"/> 分开 —— 房主是被连入的一方，起监听成功不代表链路存在。
+    /// </summary>
+    WaitingPeer,
     Ready,
     Failed
 }
@@ -267,20 +272,30 @@ public sealed class P2PLinkService : IDisposable
 
             _tunnel = new P2PTunnel(secret);
             _tunnel.LinkLost += OnTunnelLinkLost;
+            _tunnel.PeerConnected += OnPeerConnected;
 
             if (_role == P2PRole.Host)
+            {
                 await _tunnel.StartHostAsync(_localPort, _mcPort).ConfigureAwait(false);
-            else
-                LocalProxyPort = await _tunnel.ConnectAsync(_localPort, peer, _preferredProxyPort).ConfigureAwait(false);
+
+                // 房主是被连入的一方，StartHostAsync 只表示「端口开好了」，对方连没连上完全不知道。
+                // 原先这里直接进 Ready 并对用户说「隧道已就绪（对方 …）」，而对方可能还在打洞 ——
+                // 用户会以为已经通了，去 Minecraft 里连半天连不上。真正的就绪信号是 PeerConnected。
+                Stage = P2PStage.WaitingPeer;
+                Failure = "";
+                StatusText = $"隧道已就绪，正在等对方连进来…（连上后这里会自动变化。" +
+                             $"你的世界开在本机 {_mcPort} 端口上）";
+                Raise();
+                return true;
+            }
+
+            LocalProxyPort = await _tunnel.ConnectAsync(_localPort, peer, _preferredProxyPort).ConfigureAwait(false);
 
             Stage = P2PStage.Ready;
             Failure = "";
-            StatusText = _role == P2PRole.Host
-                ? $"隧道已就绪（对方 {peer}）。对方会在自己的 Minecraft 里输入 localhost —— " +
-                  $"你这边什么都不用做，世界已经开在本机 {_mcPort} 端口上了。"
-                : LocalProxyPort == P2PTunnel.PreferredProxyPort
-                    ? "直连成功！请在 Minecraft 的「多人游戏 → 直接连接」里填 localhost"
-                    : $"直连成功！本机 {P2PTunnel.PreferredProxyPort} 端口被占用了，请在 Minecraft 里连接 localhost:{LocalProxyPort}";
+            StatusText = LocalProxyPort == P2PTunnel.PreferredProxyPort
+                ? "直连成功！请在 Minecraft 的「多人游戏 → 直接连接」里填 localhost"
+                : $"直连成功！本机 {P2PTunnel.PreferredProxyPort} 端口被占用了，请在 Minecraft 里连接 localhost:{LocalProxyPort}";
             Raise();
             return true;
         }
@@ -300,6 +315,21 @@ public sealed class P2PLinkService : IDisposable
         StatusText = $"{reason}。" + (CanReconnect
             ? "点「重新连接」再试一次 —— 记得让对方也点一次，两边要几乎同时。"
             : "码已经过期了，需要两边重新生成并再交换一次。");
+        Raise();
+    }
+
+    /// <summary>
+    /// 房主：对方真的连上了（已通过身份验证，不是「有 TCP 连进来」那种）。
+    /// 这是房主侧唯一可信的「就绪」信号 —— <see cref="P2PTunnel.StartHostAsync"/> 返回只说明端口开好了。
+    /// </summary>
+    private void OnPeerConnected(string address)
+    {
+        if (_role != P2PRole.Host) return;
+
+        Stage = P2PStage.Ready;
+        Failure = "";
+        StatusText = $"对方已接入（{address}）。世界开在本机 {_mcPort} 端口上，" +
+                     "他那边在 Minecraft 里输入 localhost 就能进来。";
         Raise();
     }
 
@@ -363,7 +393,11 @@ public sealed class P2PLinkService : IDisposable
     /// </summary>
     private void StopTunnel()
     {
-        if (_tunnel is not null) _tunnel.LinkLost -= OnTunnelLinkLost;
+        if (_tunnel is not null)
+        {
+            _tunnel.LinkLost -= OnTunnelLinkLost;
+            _tunnel.PeerConnected -= OnPeerConnected;
+        }
         var tunnel = _tunnel;
         _tunnel = null;
         LocalProxyPort = 0;
