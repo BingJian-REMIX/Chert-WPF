@@ -1,11 +1,11 @@
-using System.Windows.Controls;
-
-namespace Chert.App.Views;
-
-public partial class ServerPackView : UserControl
-{
-    public ServerPackView()
-    {
-        InitializeComponent();
-    }
-}
+using System.Windows.Controls;
+
+namespace Chert.App.Views;
+
+public partial class ServerPackView : UserControl
+{
+    public ServerPackView()
+    {
+        InitializeComponent();
+    }
+}
