@@ -20,13 +20,20 @@ namespace Chert.App.ViewModels;
 public class ChatMessage : ObservableObject
 {
     public string Role { get; }
-    public string Content { get; }
     public bool IsUser => Role == "user";
+
+    private string _content;
+    /// <summary>流式期间会被反复追加，所以必须走通知而不是只读字段。</summary>
+    public string Content
+    {
+        get => _content;
+        set => SetField(ref _content, value);
+    }
 
     public ChatMessage(string role, string content)
     {
         Role = role;
-        Content = content;
+        _content = content;
     }
 }
 
@@ -46,6 +53,22 @@ public class AiAssistViewModel : ObservableObject
     // 不设上限的话，聊久了每次请求都会把整段历史重发一遍，token 与延迟都线性上涨。
     private const int MaxContextMessages = 20;
     private const int MaxContextChars = 12_000;
+
+    /// <summary>一轮提问里最多允许模型连续调用工具几次，防止它反复读同一个文件绕圈。</summary>
+    private const int MaxToolRounds = 6;
+
+    /// <summary>流式增量缓冲：模型吐字很快，逐个 token 走一次 Dispatcher 会把 UI 拖住。</summary>
+    private readonly System.Text.StringBuilder _deltaBuffer = new();
+    private readonly object _deltaLock = new();
+    private DateTime _lastDeltaFlush = DateTime.MinValue;
+
+    /// <summary>带工具时的系统提示：先取证再回答，路径用相对写法。</summary>
+    private const string AgentSystemPrompt =
+        "你是「燧石启动器」内置的 AI 助手，可以调用只读工具查看玩家的 Minecraft 目录。规则：\n" +
+        "1. 涉及日志、配置、文件是否存在这类事实，先调用工具确认，不要凭猜测回答。\n" +
+        "2. 路径一律写相对游戏目录的形式，例如 logs/latest.log、mods、config。\n" +
+        "3. 工具返回可能被截断，需要更精确时可换关键字或缩小目录再查。\n" +
+        "4. 最终回答用中文：先一句话结论，再给 2~3 条可操作步骤，不要复述工具返回的原文。";
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
 
@@ -368,17 +391,179 @@ public class AiAssistViewModel : ObservableObject
         InputText = "";
 
         Messages.Add(new ChatMessage("user", text));
-        var context = WithPending(AiChatMessage.User(text));
         IsBusy = true;
+        StatusMessage = "";
         try
         {
-            var result = await Assistant.ChatAsync(context, ChatSystemPrompt);
-            AppendReply(result, userText: text);
+            await RunAgentAsync(text);
+        }
+        catch (Exception ex)
+        {
+            Messages.Add(new ChatMessage("assistant", "调用失败：" + ex.Message));
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Agent 循环：提问 → 模型决定是否调工具 → 执行并把结果回灌 → 再问，直到它给出结论或触顶轮数。
+    /// <para>工具本身是只读的（AiTools），写入/执行能力尚未开放，所以这里不需要额外确认框。
+    /// 一旦将来接入写入工具，必须在执行前插入用户确认，不能沿用这条直通路径。</para>
+    /// </summary>
+    private async Task RunAgentAsync(string userText)
+    {
+        var context = WithPending(AiChatMessage.User(userText));
+
+        for (var round = 0; round <= MaxToolRounds; round++)
+        {
+            // 先挂一个空气泡，增量边到边填
+            var live = new ChatMessage("assistant", "");
+            Messages.Add(live);
+
+            var turn = await Assistant.ChatTurnStreamAsync(
+                context, BuildAgentPrompt(), AiTools.Specs, piece => PushDelta(live, piece));
+            FlushDelta(live);
+
+            if (turn is null)
+            {
+                Messages.Remove(live);
+                AppendReply(AiResult.Fallback("模型未响应，请检查网络或 API 设置后重试。", "本次调用没有拿到回复"),
+                    userText: userText);
+                return;
+            }
+
+            if (!turn.HasToolCalls)
+            {
+                var answer = string.IsNullOrWhiteSpace(live.Content) ? "（模型没有返回内容）" : live.Content;
+                if (live.Content.Length == 0) live.Content = answer;
+                _context.Add(AiChatMessage.User(userText));
+                _context.Add(AiChatMessage.Assistant(answer));
+                TrimContext();
+                return;
+            }
+
+            // 工具轮：这一轮不产出正文（小模型还会把工具 JSON 当正文吐出来），直接撤掉气泡
+            Messages.Remove(live);
+
+            // assistant 的 tool_calls 必须原样回灌，否则 OpenAI 协议下一轮会报 400
+            var assistantTurn = new AiChatMessage("assistant", turn.Text) { ToolCalls = turn.ToolCalls };
+            context.Add(assistantTurn);
+            _context.Add(assistantTurn);
+
+            foreach (var call in turn.ToolCalls)
+            {
+                Messages.Add(new ChatMessage("tool", $"⚙ 调用工具 {call.Name} {ShortArgs(call.ArgumentsJson)}"));
+
+                var output = AiTools.IsKnown(call.Name)
+                    ? await AiTools.ExecuteAsync(call, default, ConfirmWriteAsync)
+                    : $"[工具错误] 未知工具：{call.Name}";
+                if (output.Length > 6000) output = output[..6000] + "\n…（结果过长已截断）";
+
+                var toolMsg = new AiChatMessage("tool", output) { ToolCallId = call.Id, ToolName = call.Name };
+                context.Add(toolMsg);
+                _context.Add(toolMsg);
+
+                Messages.Add(new ChatMessage("tool", "↳ " + HeadLines(output, 3)));
+            }
+        }
+
+        Messages.Add(new ChatMessage("assistant", "工具调用轮数已达上限，先给结论：请根据上面已经读到的事实回答。"));
+    }
+
+    /// <summary>
+    /// 写类工具的确认通道：弹模态框展示路径、原因与内容预览，用户点「是」才放行。
+    /// <para>在后台线程（工具执行线程）调用，所以必须回到 Dispatcher 再弹窗，
+    /// 否则会抛「调用线程无法访问此对象」。</para>
+    /// </summary>
+    private Task<bool> ConfirmWriteAsync(AiToolCall call)
+    {
+        var (path, reason, preview, bytes) = AiTools.DescribeWrite(call);
+        var tcs = new TaskCompletionSource<bool>();
+
+        Dispatch(() =>
+        {
+            var body =
+                $"AI 想修改文件：\n{path}\n\n" +
+                $"原因：{(string.IsNullOrWhiteSpace(reason) ? "（未说明）" : reason)}\n" +
+                $"大小：{bytes} 字节（原文件会自动备份为 .bak-时间戳）\n\n" +
+                $"内容预览：\n{preview}\n\n是否允许？";
+
+            var result = System.Windows.MessageBox.Show(
+                body, "AI 请求写入文件",
+                System.Windows.MessageBoxButton.YesNo,
+                System.Windows.MessageBoxImage.Warning,
+                System.Windows.MessageBoxResult.No);
+
+            tcs.TrySetResult(result == System.Windows.MessageBoxResult.Yes);
+        });
+
+        return tcs.Task;
+    }
+
+    /// <summary>system prompt = 固定人设 + 跨会话记忆（没有记忆时就是原文）。</summary>
+    private static string BuildAgentPrompt() => AgentSystemPrompt + AiMemory.BuildPromptBlock();
+
+    /// <summary>流式增量入队；60ms 内多次到达只刷一次 UI。</summary>
+    private void PushDelta(ChatMessage target, string piece)
+    {
+        if (string.IsNullOrEmpty(piece)) return;
+        string? chunk = null;
+        lock (_deltaLock)
+        {
+            _deltaBuffer.Append(piece);
+            if ((DateTime.UtcNow - _lastDeltaFlush).TotalMilliseconds >= 60)
+            {
+                chunk = _deltaBuffer.ToString();
+                _deltaBuffer.Clear();
+                _lastDeltaFlush = DateTime.UtcNow;
+            }
+        }
+        if (chunk is not null) Dispatch(() => target.Content += chunk);
+    }
+
+    /// <summary>把缓冲里剩下的尾巴刷出去（流结束时调用）。</summary>
+    private void FlushDelta(ChatMessage target)
+    {
+        string? chunk = null;
+        lock (_deltaLock)
+        {
+            if (_deltaBuffer.Length > 0)
+            {
+                chunk = _deltaBuffer.ToString();
+                _deltaBuffer.Clear();
+            }
+            _lastDeltaFlush = DateTime.MinValue;
+        }
+        if (chunk is not null) Dispatch(() => target.Content += chunk);
+    }
+
+    private static void Dispatch(Action action)
+    {
+        var app = System.Windows.Application.Current;
+        if (app is null) { action(); return; }
+        if (app.Dispatcher.CheckAccess()) action();
+        else app.Dispatcher.BeginInvoke(action);
+    }
+
+    private static string ShortArgs(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json == "{}") return "";
+        return json.Length > 120 ? json[..120] + "…" : json;
+    }
+
+    private static string HeadLines(string text, int count)
+    {
+        var lines = text.Split('\n');
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < lines.Length && i < count; i++)
+        {
+            if (lines[i].Length == 0) continue;
+            sb.AppendLine(lines[i].Length > 160 ? lines[i][..160] + "…" : lines[i]);
+        }
+        var s = sb.ToString().TrimEnd();
+        return string.IsNullOrEmpty(s) ? "（无输出）" : s;
     }
 
     // ---- 快捷操作：崩溃分析 ----

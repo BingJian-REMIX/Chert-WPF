@@ -1333,6 +1333,7 @@ public static class LocaleManager
   ""ai.m22"": ""生成推荐理由"",
 
   ""ai.m23"": ""Mod 描述翻译"",
+  ""ai.m25"": ""深度思考（GLM 较慢，默认关闭）"",
 
   ""ai.m24"": ""清空对话"",
 
@@ -3668,6 +3669,7 @@ public static class LocaleManager
   ""ai.m22"": ""Generate recommendation reasons"",
 
   ""ai.m23"": ""Mod description translation"",
+  ""ai.m25"": ""Deep thinking (slower on GLM, off by default)"",
 
   ""ai.m24"": ""Clear chat"",
 
@@ -6001,6 +6003,7 @@ public static class LocaleManager
   ""ai.m22"": ""生成推薦理由"",
 
   ""ai.m23"": ""Mod 描述翻譯"",
+  ""ai.m25"": ""深度思考（GLM 較慢，預設關閉）"",
 
   ""ai.m24"": ""清空對話"",
 

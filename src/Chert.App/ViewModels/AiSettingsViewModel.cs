@@ -36,6 +36,7 @@ public class AiSettingsViewModel : ObservableObject
     private bool _aiCrashInterpret = true;
     private bool _aiRecommendReason = true;
     private bool _aiModTranslate = true;
+    private bool _aiThinkingEnabled;
 
     // ---- 服务状态（只读探测）----
     private string _status = "";
@@ -86,6 +87,9 @@ public class AiSettingsViewModel : ObservableObject
     public bool AiCrashInterpret { get => _aiCrashInterpret; set => SetField(ref _aiCrashInterpret, value); }
     public bool AiRecommendReason { get => _aiRecommendReason; set => SetField(ref _aiRecommendReason, value); }
     public bool AiModTranslate { get => _aiModTranslate; set => SetField(ref _aiModTranslate, value); }
+
+    /// <summary>智谱 GLM 思考模式。关闭时请求体带 thinking=disabled，中文提示为「深度思考」。</summary>
+    public bool AiThinkingEnabled { get => _aiThinkingEnabled; set => SetField(ref _aiThinkingEnabled, value); }
 
     // ---- 本地部署（Ollama）----
     /// <summary>下拉项 = 本机已装（/api/tags 动态发现）+ 预设可下载模型 + 用户自定义 tag。</summary>
@@ -217,6 +221,7 @@ public class AiSettingsViewModel : ObservableObject
         AiCrashInterpret = ai.CrashInterpret;
         AiRecommendReason = ai.RecommendReason;
         AiModTranslate = ai.ModTranslate;
+        AiThinkingEnabled = ai.ThinkingEnabled;
         OllamaMirrorUrl = ai.OllamaMirrorUrl ?? "";
         OllamaInstallerMirrorUrl = ai.OllamaInstallerMirrorUrl ?? "";
     }
@@ -238,6 +243,7 @@ public class AiSettingsViewModel : ObservableObject
             CrashInterpret = AiCrashInterpret,
             RecommendReason = AiRecommendReason,
             ModTranslate = AiModTranslate,
+            ThinkingEnabled = AiThinkingEnabled,
             OllamaMirrorUrl = OllamaMirrorUrl,
             OllamaInstallerMirrorUrl = OllamaInstallerMirrorUrl
         };
