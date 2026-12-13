@@ -1389,8 +1389,12 @@ public class MusicPlayerViewModel : ObservableObject
         await Task.WhenAll(tracks.Select((t, i) => Task.Run(async () =>
         {
             await sem.WaitAsync();
-            try { urls[i] = await Online.GetPlayableUrlAsync(t); }
-            catch { urls[i] = null; }
+            try
+            {
+                urls[i] = await Online.GetPlayableUrlAsync(t);
+                if (string.IsNullOrWhiteSpace(urls[i])) urls[i] = t.PreviewUrl;
+            }
+            catch { urls[i] = t.PreviewUrl; }
             finally { sem.Release(); }
         })));
 
@@ -1426,6 +1430,8 @@ public class MusicPlayerViewModel : ObservableObject
             }
 
             var url = await Online.GetPlayableUrlAsync(track);
+            // 兜底：聚合实例在列表里就给了「?type=url&id=」链接（播放时自身会 302 到 CDN）
+            if (string.IsNullOrWhiteSpace(url)) url = track.PreviewUrl;
             if (string.IsNullOrWhiteSpace(url))
             {
                 OnlineStatus = "无法获取播放地址（多为版权或会员限制）";
