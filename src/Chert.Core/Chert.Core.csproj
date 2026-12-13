@@ -25,15 +25,30 @@
     <AssemblyMetadata Include="CurseForgeApiKey" Value="$(CurseForgeApiKey)" />
   </ItemGroup>
 
-  <ItemGroup>
+  <PropertyGroup>
     <!--
-      内网穿透（STUN / NAT 探测 / UDP 打洞 / QUIC 隧道）已抽成独立仓库 Pumice-P2P，
-      与本仓库并列克隆（..\..\..\Pumice-P2P）。源码只有一份，避免两处实现走样。
-      克隆时两者必须放在同一父目录下：
-        Claw\MCLCS-WPF-clean\
-        Claw\Pumice-P2P\
+      内网穿透（STUN / NAT 探测 / UDP 打洞 / QUIC 隧道）已抽成独立仓库 Pumice-P2P。
+      源码只有一份，避免两处实现走样。
+
+      两种消费方式，按 PumiceProject 指向的文件是否存在自动选择：
+        1) 有源码 —— 直接 ProjectReference，改代码即时生效（开发时走这条）
+           默认约定与本仓库并列克隆：
+             Claw\MCLCS-WPF-clean\
+             Claw\Pumice-P2P\
+           也可以用 -p:PumiceProject=<绝对路径> 覆盖。
+        2) 无源码 —— 退回 PackageReference 从 NuGet 还原（CI / 只想编 Chert 的人走这条）。
+           当前包尚未发布到 nuget.org，这一路需要先配好源，否则 restore 会报找不到 Pumice.P2P。
     -->
-    <ProjectReference Include="..\..\..\Pumice-P2P\src\Pumice.P2P\Pumice.P2P.csproj" />
+    <PumiceProject Condition="'$(PumiceProject)' == ''">$(MSBuildThisFileDirectory)..\..\..\Pumice-P2P\src\Pumice.P2P\Pumice.P2P.csproj</PumiceProject>
+    <PumiceVersion Condition="'$(PumiceVersion)' == ''">0.1.0</PumiceVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(PumiceProject)')">
+    <ProjectReference Include="$(PumiceProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('$(PumiceProject)')">
+    <PackageReference Include="Pumice.P2P" Version="$(PumiceVersion)" />
   </ItemGroup>
 
 </Project>
