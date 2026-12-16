@@ -102,16 +102,18 @@ public static class OllamaManager
     private const string CnbOllamaInstallerUrl = "https://cnb.cool/hex/ollama/-/releases/latest/download/OllamaSetup.exe";
 
     /// <summary>
-    /// 安装器候选地址（按优先级）：用户配置的镜像 → CNB 镜像 → 官方 → GitHub 代理兜底。
+    /// 安装器候选地址（按优先级）：CNB 镜像（首选，仅 Windows）→ 用户配置的镜像 → 官方 → GitHub 代理兜底。
+    /// CNB 镜像只有 Windows 的 OllamaSetup.exe（Linux/macOS 的 install.sh 在该镜像不存在），故 CNB 仅在 Windows 作为首选。
     /// issue #5-①：国内直连 ollama.com 常被 TLS 重置，单源下载直接失败；
     /// 改为逐个尝试，任一成功即停。GitHub 代理取 ollama/ollama 的 latest 资产，始终是最新版安装器。
     /// </summary>
     private static IEnumerable<string> InstallerCandidateUrls()
     {
+        // ★ 首选 CNB（Windows）：规避国内直连 ollama.com 的 TLS 重置；始终指向 latest。
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            yield return CnbOllamaInstallerUrl;
         if (!string.IsNullOrWhiteSpace(InstallerMirrorUrl))
             yield return InstallerMirrorUrl!;
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            yield return CnbOllamaInstallerUrl;   // issue #5-③：默认优先 CNB
         yield return InstallerUrl;
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
