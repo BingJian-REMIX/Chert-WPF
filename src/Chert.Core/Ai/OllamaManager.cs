@@ -98,8 +98,10 @@ public static class OllamaManager
     /// 该地址始终重定向到最新版安装器。变量末尾不要带斜杠。</summary>
     public static string? InstallerMirrorUrl { get; set; }
 
-    /// <summary>CNB 镜像的 Ollama 安装器直链（Windows exe，始终指向 latest）。issue #5-③：默认优先从 CNB 拉取，规避 ollama.com 国内 TLS 问题。</summary>
-    private const string CnbOllamaInstallerUrl = "https://cnb.cool/hex/ollama/-/releases/latest/download/OllamaSetup.exe";
+    /// <summary>CNB 镜像的 Ollama Windows 安装器直链（始终指向 latest）。
+    /// 镜像 ai-models/Ollama/App 同步自 GitHub ollama/ollama，全平台资产齐全、维护规范；
+    /// 旧 hex/ollama 镜像已弃用。默认优先从 CNB 拉取，规避 ollama.com 国内 TLS 问题。</summary>
+    private const string CnbOllamaInstallerUrl = "https://cnb.cool/ai-models/Ollama/App/-/releases/latest/download/OllamaSetup.exe";
 
     /// <summary>
     /// 安装器候选地址（按优先级）：CNB 镜像（首选，仅 Windows）→ 用户配置的镜像 → 官方 → GitHub 代理兜底。
