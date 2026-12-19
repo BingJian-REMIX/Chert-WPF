@@ -140,6 +140,8 @@ public static class LocaleManager
 
   ""tab.install"": ""安装版本"",
 
+  ""tab.external"": ""外链下载"",
+
   ""tab.download"": ""下载中心"",
 
   ""tab.settings"": ""设置"",
@@ -1575,6 +1577,64 @@ public static class LocaleManager
 
   ""dl.m142"": ""安装 Minecraft 版本"",
 
+  ""dl.ext.title"": ""自定义外链下载"",
+
+  ""dl.ext.desc"": ""粘贴任意 HTTP(S) 文件直链，选择保存位置后即可下载。外链只下载文件本身，不会自动解压或安装。"",
+
+  ""dl.ext.url"": ""下载链接"",
+
+  ""dl.ext.url_tip"": ""以 http:// 或 https:// 开头的文件直链"",
+
+  ""dl.ext.filename"": ""文件名（可选）"",
+
+  ""dl.ext.filename_tip"": ""留空则按链接自动识别；识别失败时会要求手动填写"",
+
+  ""dl.ext.filename_note"": ""留空时会从链接识别文件名；看不出来时自动向服务器查询，仍失败则需手动填写。文件名请带扩展名（如 .zip / .jar）。"",
+
+  ""dl.ext.target"": ""保存位置"",
+
+  ""dl.ext.dir_downloads"": ""下载目录（downloads）"",
+
+  ""dl.ext.dir_mods"": ""mods 目录"",
+
+  ""dl.ext.dir_shaderpacks"": ""shaderpacks 目录"",
+
+  ""dl.ext.dir_resourcepacks"": ""resourcepacks 目录"",
+
+  ""dl.ext.dir_saves"": ""saves 目录"",
+
+  ""dl.ext.dir_custom"": ""自定义目录…"",
+
+  ""dl.ext.custom_tip"": ""自定义保存目录的完整路径，例如 D://downloads//my-files"",
+
+  ""dl.ext.browse"": ""浏览…"",
+
+  ""dl.ext.browse_title"": ""选择保存目录"",
+
+  ""dl.ext.add"": ""开始下载"",
+
+  ""dl.ext.resolving"": ""正在解析文件名…"",
+
+  ""dl.ext.resolved_preview"": ""将保存到：{0}"",
+
+  ""dl.ext.dir_empty"": ""尚未选择自定义目录（点「浏览…」选择，或直接填写路径）"",
+
+  ""dl.ext.hint_empty_url"": ""请先填写下载链接"",
+
+  ""dl.ext.hint_bad_url"": ""链接无效：仅支持 http:// 或 https:// 开头的完整地址"",
+
+  ""dl.ext.hint_no_name"": ""无法从链接识别文件名（或无扩展名），请手动填写文件名"",
+
+  ""dl.ext.hint_bad_name"": ""文件名不合法：不能包含路径分隔符或系统保留字符，也不能以点或空格结尾"",
+
+  ""dl.ext.hint_empty_dir"": ""请填写自定义保存目录，或换一个保存位置"",
+
+  ""dl.ext.hint_bad_dir"": ""保存目录路径不合法，请检查后重试"",
+
+  ""dl.ext.hint_dup"": ""该链接已在下载队列中（同一保存目录），无需重复添加"",
+
+  ""dl.ext.hint_done"": ""已加入下载队列：{0}"",
+
   ""dl.m143"": ""选择加载器（可不选）"",
 
   ""dl.m144"": ""原版（不安装加载器）"",
@@ -2475,6 +2535,8 @@ public static class LocaleManager
   ""tab.launch"": ""Launch"",
 
   ""tab.install"": ""Install"",
+
+  ""tab.external"": ""URL Download"",
 
   ""tab.download"": ""Download"",
 
@@ -3911,6 +3973,64 @@ public static class LocaleManager
 
   ""dl.m142"": ""Install Minecraft Version"",
 
+  ""dl.ext.title"": ""Custom URL Download"",
+
+  ""dl.ext.desc"": ""Paste any HTTP(S) direct file link and choose where to save it. Only the file itself is downloaded — nothing is extracted or installed automatically."",
+
+  ""dl.ext.url"": ""Download link"",
+
+  ""dl.ext.url_tip"": ""A direct file link starting with http:// or https://"",
+
+  ""dl.ext.filename"": ""File name (optional)"",
+
+  ""dl.ext.filename_tip"": ""Leave empty to detect from the link; you will be asked to enter it if detection fails"",
+
+  ""dl.ext.filename_note"": ""Leave empty to detect the file name from the link. If it cannot be told from the URL, the server will be queried; if that also fails, enter it manually. Include the extension (e.g. .zip / .jar)."",
+
+  ""dl.ext.target"": ""Save to"",
+
+  ""dl.ext.dir_downloads"": ""Downloads folder (downloads)"",
+
+  ""dl.ext.dir_mods"": ""mods folder"",
+
+  ""dl.ext.dir_shaderpacks"": ""shaderpacks folder"",
+
+  ""dl.ext.dir_resourcepacks"": ""resourcepacks folder"",
+
+  ""dl.ext.dir_saves"": ""saves folder"",
+
+  ""dl.ext.dir_custom"": ""Custom folder…"",
+
+  ""dl.ext.custom_tip"": ""Full path of a custom save folder, e.g. D://downloads//my-files"",
+
+  ""dl.ext.browse"": ""Browse…"",
+
+  ""dl.ext.browse_title"": ""Choose save folder"",
+
+  ""dl.ext.add"": ""Start download"",
+
+  ""dl.ext.resolving"": ""Resolving file name…"",
+
+  ""dl.ext.resolved_preview"": ""Will be saved to: {0}"",
+
+  ""dl.ext.dir_empty"": ""No custom folder chosen yet (click Browse… or type a path)"",
+
+  ""dl.ext.hint_empty_url"": ""Please enter a download link first"",
+
+  ""dl.ext.hint_bad_url"": ""Invalid link: only full http:// or https:// addresses are supported"",
+
+  ""dl.ext.hint_no_name"": ""Could not detect a file name (or extension) from the link — please enter one manually"",
+
+  ""dl.ext.hint_bad_name"": ""Invalid file name: it cannot contain path separators or reserved characters, or end with a dot or space"",
+
+  ""dl.ext.hint_empty_dir"": ""Please enter a custom save folder or pick another location"",
+
+  ""dl.ext.hint_bad_dir"": ""Invalid save folder path — please check and try again"",
+
+  ""dl.ext.hint_dup"": ""This link is already queued for the same folder"",
+
+  ""dl.ext.hint_done"": ""Added to download queue: {0}"",
+
   ""dl.m143"": ""Select loader (optional)"",
 
   ""dl.m144"": ""Vanilla (no loader)"",
@@ -4809,6 +4929,8 @@ public static class LocaleManager
   ""tab.launch"": ""啟動遊戲"",
 
   ""tab.install"": ""安裝版本"",
+
+  ""tab.external"": ""外鏈下載"",
 
   ""tab.download"": ""下載中心"",
 
@@ -6244,6 +6366,64 @@ public static class LocaleManager
   ""dl.m141"": ""安裝所選版本"",
 
   ""dl.m142"": ""安裝 Minecraft 版本"",
+
+  ""dl.ext.title"": ""自訂外鏈下載"",
+
+  ""dl.ext.desc"": ""貼上任意 HTTP(S) 檔案直鏈，選擇儲存位置後即可下載。外鏈只下載檔案本身，不會自動解壓縮或安裝。"",
+
+  ""dl.ext.url"": ""下載連結"",
+
+  ""dl.ext.url_tip"": ""以 http:// 或 https:// 開頭的檔案直鏈"",
+
+  ""dl.ext.filename"": ""檔案名稱（選填）"",
+
+  ""dl.ext.filename_tip"": ""留空則依連結自動辨識；辨識失敗時會要求手動填寫"",
+
+  ""dl.ext.filename_note"": ""留空時會從連結辨識檔名；看不出來時自動向伺服器查詢，仍失敗則需手動填寫。檔名請附副檔名（如 .zip / .jar）。"",
+
+  ""dl.ext.target"": ""儲存位置"",
+
+  ""dl.ext.dir_downloads"": ""下載目錄（downloads）"",
+
+  ""dl.ext.dir_mods"": ""mods 目錄"",
+
+  ""dl.ext.dir_shaderpacks"": ""shaderpacks 目錄"",
+
+  ""dl.ext.dir_resourcepacks"": ""resourcepacks 目錄"",
+
+  ""dl.ext.dir_saves"": ""saves 目錄"",
+
+  ""dl.ext.dir_custom"": ""自訂目錄…"",
+
+  ""dl.ext.custom_tip"": ""自訂儲存目錄的完整路徑，例如 D://downloads//my-files"",
+
+  ""dl.ext.browse"": ""瀏覽…"",
+
+  ""dl.ext.browse_title"": ""選擇儲存目錄"",
+
+  ""dl.ext.add"": ""開始下載"",
+
+  ""dl.ext.resolving"": ""正在解析檔名…"",
+
+  ""dl.ext.resolved_preview"": ""將儲存到：{0}"",
+
+  ""dl.ext.dir_empty"": ""尚未選擇自訂目錄（點「瀏覽…」選擇，或直接填寫路徑）"",
+
+  ""dl.ext.hint_empty_url"": ""請先填寫下載連結"",
+
+  ""dl.ext.hint_bad_url"": ""連結無效：僅支援 http:// 或 https:// 開頭的完整位址"",
+
+  ""dl.ext.hint_no_name"": ""無法從連結辨識檔名（或無副檔名），請手動填寫檔名"",
+
+  ""dl.ext.hint_bad_name"": ""檔名不合法：不能包含路徑分隔符或系統保留字元，也不能以點或空格結尾"",
+
+  ""dl.ext.hint_empty_dir"": ""請填寫自訂儲存目錄，或換一個儲存位置"",
+
+  ""dl.ext.hint_bad_dir"": ""儲存目錄路徑不合法，請檢查後重試"",
+
+  ""dl.ext.hint_dup"": ""該連結已在下載佇列中（同一儲存目錄），無需重複加入"",
+
+  ""dl.ext.hint_done"": ""已加入下載佇列：{0}"",
 
   ""dl.m143"": ""選擇加載器（可不選）"",
 

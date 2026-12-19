@@ -1123,6 +1123,58 @@ public class LauncherService : ILogger
         return true;
     }
 
+    /// <summary>
+    /// 外链文件名解析：目标地址看似没有文件名（如 /download、签名直链）时用一次轻量请求问服务器。
+    /// 先发 HEAD；服务器不支持 HEAD（405/403/501）再退化 Range GET，只读响应头不拉正文。
+    /// 从 Content-Disposition（filename* 优先）或重定向后的最终 URL 提取文件名；解析不出返回 null。
+    /// </summary>
+    public async Task<string?> ResolveExternalFileNameAsync(string url, CancellationToken ct = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(6));
+        var token = timeout.Token;
+        try
+        {
+            using var head = new HttpRequestMessage(HttpMethod.Head, url);
+            using var headResp = await _client.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, token);
+            if (headResp.IsSuccessStatusCode) return ExtractSuggestedFileName(headResp);
+            if (headResp.StatusCode is not (System.Net.HttpStatusCode.MethodNotAllowed
+                    or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotImplemented))
+                return ExtractSuggestedFileName(headResp);
+
+            using var get = new HttpRequestMessage(HttpMethod.Get, url);
+            get.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 0);
+            using var getResp = await _client.SendAsync(get, HttpCompletionOption.ResponseHeadersRead, token);
+            return ExtractSuggestedFileName(getResp);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
+    /// <summary>从响应头 Content-Disposition 或最终 URL 末段提取建议文件名（未清洗，调用方须校验）。</summary>
+    private static string? ExtractSuggestedFileName(HttpResponseMessage resp)
+    {
+        var cd = resp.Content.Headers.ContentDisposition;
+        var raw = cd?.FileNameStar ?? cd?.FileName;
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            var leaf = raw.Trim().Trim('"').Replace('\\', '/');
+            var slash = leaf.LastIndexOf('/');
+            if (slash >= 0) leaf = leaf[(slash + 1)..];
+            try { leaf = Uri.UnescapeDataString(leaf); } catch { /* 保留原样 */ }
+            if (leaf.Length > 0) return leaf;
+        }
+
+        var finalUri = resp.RequestMessage?.RequestUri;
+        if (finalUri is null) return null;
+        try
+        {
+            var seg = Uri.UnescapeDataString(Path.GetFileName(finalUri.AbsolutePath));
+            return string.IsNullOrWhiteSpace(seg) ? null : seg;
+        }
+        catch { return null; }
+    }
+
     /// <summary>带进度与取消的 Mod 下载（供下载队列使用）。</summary>
     public async Task<bool> DownloadModAsync(string projectId, string targetDir, string? gameVersion,
         LoaderType loader, IProgress<double>? progress, CancellationToken ct)

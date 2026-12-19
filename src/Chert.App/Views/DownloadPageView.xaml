@@ -258,7 +258,9 @@
 
         <!-- 顶部搜索（始终） -->
 
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,12,12,4">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,12,12,4"
+
+                Visibility="{Binding ShowTopSearch, Converter={StaticResource BoolToVisibility}}">
 
             <TextBox Width="240" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.m109}"/>
 
@@ -517,6 +519,78 @@
                 Visibility="{Binding IsInstall, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
 
             <views:InstallView/>
+
+        </Border>
+
+        <!-- 「外链下载」副标签：自定义直链下载到指定目录（只下文件，不自动解压或安装） -->
+
+        <Border Grid.Row="2" Background="{DynamicResource ControlBackground}"
+
+                Visibility="{Binding IsExternal, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+                <StackPanel Margin="24,20" MaxWidth="680" HorizontalAlignment="Left">
+
+                    <TextBlock Text="{theme:Loc dl.ext.title}" FontSize="16" FontWeight="Bold"/>
+
+                    <TextBlock Text="{theme:Loc dl.ext.desc}" FontSize="12" Opacity="0.7" Margin="0,6,0,16" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{theme:Loc dl.ext.url}" Margin="0,0,0,4"/>
+
+                    <TextBox Width="560" Text="{Binding ExternalUrl, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.ext.url_tip}"/>
+
+                    <TextBlock Text="{theme:Loc dl.ext.filename}" Margin="0,14,0,4"/>
+
+                    <TextBox Width="320" HorizontalAlignment="Left" Text="{Binding ExternalFileName, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.ext.filename_tip}"/>
+
+                    <TextBlock Text="{theme:Loc dl.ext.filename_note}" FontSize="11" Opacity="0.65" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{theme:Loc dl.ext.target}" Margin="0,14,0,4"/>
+
+                    <ComboBox Width="280" HorizontalAlignment="Left" SelectedValue="{Binding ExternalTargetKey}" SelectedValuePath="Tag">
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_downloads}" Tag="downloads"/>
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_mods}" Tag="mods"/>
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_shaderpacks}" Tag="shaderpacks"/>
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_resourcepacks}" Tag="resourcepacks"/>
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_saves}" Tag="saves"/>
+
+                        <ComboBoxItem Content="{theme:Loc dl.ext.dir_custom}" Tag="custom"/>
+
+                    </ComboBox>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
+
+                                Visibility="{Binding IsExternalCustomDir, Converter={StaticResource BoolToVisibility}}">
+
+                        <TextBox Width="470" Text="{Binding ExternalCustomDir, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.ext.custom_tip}"/>
+
+                        <Button Content="{theme:Loc dl.ext.browse}" Command="{Binding BrowseExternalDirCommand}" Padding="12,2" Margin="8,0,0,0"/>
+
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding ExternalResolvedDirText}" FontSize="11" Opacity="0.7" Margin="0,10,0,0" TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{Binding ExternalHint}" Foreground="{DynamicResource AccentBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"
+
+                               Visibility="{Binding ExternalHint, Converter={StaticResource NonEmptyToVisibility}}"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+
+                        <Button Content="{theme:Loc dl.ext.add}" Command="{Binding AddExternalDownloadCommand}"
+
+                                Style="{StaticResource PrimaryButtonStyle}" Padding="16,5"/>
+
+                    </StackPanel>
+
+                </StackPanel>
+
+            </ScrollViewer>
 
         </Border>
 

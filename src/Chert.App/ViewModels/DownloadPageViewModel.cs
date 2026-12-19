@@ -9,6 +9,7 @@ using System.Windows.Input;
 using Chert.App.Services;
 using Chert.Core.Download;
 using Chert.Core.Installers;
+using Chert.Core.Localization;
 using Chert.Core.Models;
 using Chert.Core.Mvvm;
 using Chert.Core.Utils;
@@ -161,6 +162,14 @@ public class DownloadPageViewModel : ObservableObject
     private bool _isInstalling;
     private string _installStatus = "";
 
+    // 自定义外链下载（「外链下载」副标签表单页）
+    private string _externalUrl = "";
+    private string _externalFileName = "";
+    private string _externalTargetKey = "downloads";
+    private string _externalCustomDir = "";
+    private string _externalHint = "";
+    private bool _isExternalResolving;
+
     public ObservableCollection<DownloadCardItem> Cards { get; } = new();
     public ObservableCollection<DownloadQueueItem> Queue { get; } = new();
 
@@ -182,11 +191,19 @@ public class DownloadPageViewModel : ObservableObject
             if (!SetField(ref _currentSubTab, value)) return;
             OnPropertyChanged(nameof(IsMod));
             OnPropertyChanged(nameof(IsInstall));
+            OnPropertyChanged(nameof(IsExternal));
+            OnPropertyChanged(nameof(ShowTopSearch));
         }
     }
 
     /// <summary>当前是否为「安装」副标签（手动安装指定版本；该页不参与在线搜索）。</summary>
     public bool IsInstall => _currentSubTab == "install";
+
+    /// <summary>当前是否为「外链下载」副标签（自定义直链表单页；该页不参与在线搜索）。</summary>
+    public bool IsExternal => _currentSubTab == "external";
+
+    /// <summary>顶部在线搜索行是否显示：外链表单页是纯表单，隐藏搜索框避免误导。</summary>
+    public bool ShowTopSearch => !IsExternal;
 
     /// <summary>当前是否为 Mod 副标签（仅 Mod 需要加载器筛选，资源包/光影不需要）。</summary>
     public bool IsMod => _currentSubTab == "mod";
@@ -241,11 +258,11 @@ public class DownloadPageViewModel : ObservableObject
     /// <summary>整合包来源选择行是否可见（仅整合包子标签）。</summary>
     public bool ModpackSourceVisible => IsModpack;
 
-    /// <summary>Modrinth 风格筛选行（版本 + 加载器）是否可见：非地图、非 Minecraft、非整合包。</summary>
-    public bool ModrinthFilterVisible => !IsMap && !IsMinecraft && !IsModpack;
+    /// <summary>Modrinth 风格筛选行（版本 + 加载器）是否可见：非地图、非 Minecraft、非整合包、非外链表单页。</summary>
+    public bool ModrinthFilterVisible => !IsMap && !IsMinecraft && !IsModpack && !IsExternal;
 
-    /// <summary>是否显示 Modrinth 风格的 版本+加载器 筛选行（非地图且非 Minecraft 时）。</summary>
-    public bool ShowModFilters => !IsMap && !IsMinecraft;
+    /// <summary>是否显示 Modrinth 风格的 版本+加载器 筛选行（非地图、非 Minecraft、非外链表单页时）。</summary>
+    public bool ShowModFilters => !IsMap && !IsMinecraft && !IsExternal;
 
     /// <summary>Minecraft 版本类型筛选：all / release / snapshot / old。</summary>
     public string SelectedVersionType
@@ -291,6 +308,233 @@ public class DownloadPageViewModel : ObservableObject
     {
         get => _installStatus;
         set => SetField(ref _installStatus, value);
+    }
+
+    // ---- 自定义外链下载 ----
+
+    /// <summary>待下载的 HTTP(S) 直链。</summary>
+    public string ExternalUrl
+    {
+        get => _externalUrl;
+        set => SetField(ref _externalUrl, value);
+    }
+
+    /// <summary>落地文件名（可留空：按链接自动识别，识别失败时要求手动填写）。</summary>
+    public string ExternalFileName
+    {
+        get => _externalFileName;
+        set => SetField(ref _externalFileName, value);
+    }
+
+    /// <summary>保存位置键：downloads / mods / shaderpacks / resourcepacks / saves / custom。</summary>
+    public string ExternalTargetKey
+    {
+        get => _externalTargetKey;
+        set
+        {
+            if (!SetField(ref _externalTargetKey, value)) return;
+            OnPropertyChanged(nameof(IsExternalCustomDir));
+            OnPropertyChanged(nameof(ExternalResolvedDirText));
+        }
+    }
+
+    /// <summary>保存位置是否选择了「自定义目录」（驱动目录输入行显隐）。</summary>
+    public bool IsExternalCustomDir => _externalTargetKey == "custom";
+
+    /// <summary>自定义保存目录（仅 <see cref="IsExternalCustomDir"/> 为真时生效）。</summary>
+    public string ExternalCustomDir
+    {
+        get => _externalCustomDir;
+        set
+        {
+            if (SetField(ref _externalCustomDir, value))
+                OnPropertyChanged(nameof(ExternalResolvedDirText));
+        }
+    }
+
+    /// <summary>外链表单的状态 / 错误提示。</summary>
+    public string ExternalHint
+    {
+        get => _externalHint;
+        set => SetField(ref _externalHint, value);
+    }
+
+    /// <summary>正在向服务器解析文件名（HEAD 轻量请求进行中）。</summary>
+    public bool IsExternalResolving
+    {
+        get => _isExternalResolving;
+        set
+        {
+            if (!SetField(ref _isExternalResolving, value)) return;
+            (AddExternalDownloadCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        }
+    }
+
+    /// <summary>当前所选保存位置对应的完整目录预览；自定义目录未填写时给出提示文案。</summary>
+    public string ExternalResolvedDirText
+    {
+        get
+        {
+            var dir = ResolveExternalTargetDir();
+            return dir.Length == 0
+                ? LocaleManager.T("dl.ext.dir_empty")
+                : LocaleManager.Tf("dl.ext.resolved_preview", dir);
+        }
+    }
+
+    /// <summary>解析保存位置下拉当前对应的本地目录；自定义目录未填写时返回空串。</summary>
+    private string ResolveExternalTargetDir()
+    {
+        var root = LauncherService.Instance.GameRoot;
+        return _externalTargetKey switch
+        {
+            "mods" => PathEx.ModsDir(root),
+            "shaderpacks" => PathEx.ShaderPacksDir(root),
+            "resourcepacks" => PathEx.ResourcePacksDir(root),
+            "saves" => PathEx.SavesDir(root),
+            "custom" => string.IsNullOrWhiteSpace(_externalCustomDir) ? "" : _externalCustomDir.Trim(),
+            _ => Path.Combine(root, "downloads")
+        };
+    }
+
+    /// <summary>浏览选择自定义保存目录，并自动把保存位置切到「自定义目录」。</summary>
+    private void BrowseExternalDir()
+    {
+        var picked = UIService.PickFolder(
+            LocaleManager.T("dl.ext.browse_title"),
+            string.IsNullOrWhiteSpace(_externalCustomDir) ? LauncherService.Instance.GameRoot : _externalCustomDir);
+        if (string.IsNullOrEmpty(picked)) return;
+
+        if (_externalTargetKey != "custom")
+        {
+            _externalTargetKey = "custom";
+            OnPropertyChanged(nameof(ExternalTargetKey));
+            OnPropertyChanged(nameof(IsExternalCustomDir));
+        }
+        ExternalCustomDir = picked;
+    }
+
+    /// <summary>
+    /// 外链下载：校验链接与文件名、解析（必要时问服务器）文件名，加入下载队列并自动开始。
+    /// 只下载文件本身，不自动解压或安装。
+    /// </summary>
+    private async Task AddExternalDownloadAsync()
+    {
+        var url = (ExternalUrl ?? "").Trim();
+        if (url.Length == 0)
+        {
+            ExternalHint = LocaleManager.T("dl.ext.hint_empty_url");
+            return;
+        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || string.IsNullOrWhiteSpace(uri.Host))
+        {
+            ExternalHint = LocaleManager.T("dl.ext.hint_bad_url");
+            return;
+        }
+
+        var dir = ResolveExternalTargetDir();
+        if (dir.Length == 0)
+        {
+            ExternalHint = LocaleManager.T("dl.ext.hint_empty_dir");
+            return;
+        }
+        try { dir = Path.GetFullPath(dir); }
+        catch { ExternalHint = LocaleManager.T("dl.ext.hint_bad_dir"); return; }
+
+        var name = SanitizeExternalFileName(ExternalFileName);
+        if (name is null)
+        {
+            ExternalHint = LocaleManager.T("dl.ext.hint_bad_name");
+            return;
+        }
+
+        if (name.Length == 0)
+        {
+            var guessed = GuessFileNameFromUri(uri) ?? "";
+            name = SanitizeExternalFileName(guessed) ?? "";
+            // 链接末段看不出文件名（/download、无扩展名）时问服务器要 Content-Disposition
+            if (name.Length == 0 || !Path.HasExtension(name))
+            {
+                IsExternalResolving = true;
+                ExternalHint = LocaleManager.T("dl.ext.resolving");
+                try
+                {
+                    var resolved = await LauncherService.Instance.ResolveExternalFileNameAsync(url);
+                    var cleaned = SanitizeExternalFileName(resolved);
+                    if (!string.IsNullOrEmpty(cleaned)) name = cleaned!;
+                }
+                catch { /* 解析失败走下方兜底提示 */ }
+                finally { IsExternalResolving = false; }
+            }
+            // 仍无法确定带扩展名的文件名：要求手动填写，避免落下无后缀、打不开的文件
+            if (name.Length == 0 || !Path.HasExtension(name))
+            {
+                ExternalHint = LocaleManager.T("dl.ext.hint_no_name");
+                return;
+            }
+        }
+
+        var item = new DownloadQueueItem
+        {
+            ProjectId = "external",
+            Title = name,
+            Summary = url,
+            TargetDir = dir,
+            Kind = "external",
+            Source = "external",
+            FileUrl = url,
+            FileName = name
+        };
+
+        if (Queue.Any(q => q.IsActive && q.DedupKey == item.DedupKey))
+        {
+            ExternalHint = LocaleManager.T("dl.ext.hint_dup");
+            return;
+        }
+
+        Queue.Add(item);
+        ExternalHint = LocaleManager.Tf("dl.ext.hint_done", name);
+        ExternalUrl = "";
+        ExternalFileName = "";
+        if (!IsBusy) _ = StartQueueAsync();
+    }
+
+    /// <summary>
+    /// 文件名清洗：只取末段（防路径穿越），剔除非法字符。
+    /// 未填写 / 为空返回 ""；非法返回 null。
+    /// </summary>
+    private static string? SanitizeExternalFileName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        var name = raw.Trim().Replace('\\', '/');
+        var slash = name.LastIndexOf('/');
+        if (slash >= 0) name = name[(slash + 1)..];
+        name = name.Trim();
+        if (name.Length == 0 || name is "." or "..") return null;
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+        if (name.EndsWith('.') || name.EndsWith(' ')) return null;
+
+        // Windows 保留设备名（CON / PRN / AUX / NUL / COM1..9 / LPT1..9）
+        var stem = Path.GetFileNameWithoutExtension(name).ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL"
+            || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3])))
+            return null;
+        return name;
+    }
+
+    /// <summary>从链接路径末段猜文件名（可能为空或不带扩展名，调用方还需兜底）。</summary>
+    private static string? GuessFileNameFromUri(Uri uri)
+    {
+        try
+        {
+            var path = uri.AbsolutePath;
+            var slash = path.LastIndexOf('/');
+            var seg = slash >= 0 ? path[(slash + 1)..] : path;
+            return seg.Length == 0 ? null : Uri.UnescapeDataString(seg);
+        }
+        catch { return null; }
     }
 
     public string Query
@@ -383,8 +627,8 @@ public class DownloadPageViewModel : ObservableObject
         }
     }
 
-    /// <summary>是否展示分页条：Minecraft 页不分页，其余页总页数大于 1 时展示。</summary>
-    public bool HasPaging => !IsMinecraft && _totalPages > 1;
+    /// <summary>是否展示分页条：Minecraft 页不分页、外链表单页不分页，其余页总页数大于 1 时展示。</summary>
+    public bool HasPaging => !IsMinecraft && !IsExternal && _totalPages > 1;
 
     public bool CanPrevPage => _page > 1;
 
@@ -608,6 +852,12 @@ public class DownloadPageViewModel : ObservableObject
     public ICommand EnqueueInstallCommand { get; }
     public ICommand CloseInstallCommand { get; }
 
+    /// <summary>外链下载：把表单里的直链加入下载队列并自动开始。</summary>
+    public ICommand AddExternalDownloadCommand { get; }
+
+    /// <summary>外链下载：浏览选择自定义保存目录。</summary>
+    public ICommand BrowseExternalDirCommand { get; }
+
     public DownloadPageViewModel()
     {
         SetSubTabCommand = new RelayCommand(p => SetSubTab(p as string));
@@ -640,6 +890,9 @@ public class DownloadPageViewModel : ObservableObject
         // 「加入队列」按钮在版本已选中的安装弹窗内，直接始终可用，不再门控置灰（修复：下载队列按钮持续置灰）。
         EnqueueInstallCommand = new RelayCommand(_ => EnqueueVersionInstall());
         CloseInstallCommand = new RelayCommand(_ => IsInstallOpen = false);
+        AddExternalDownloadCommand = new AsyncRelayCommand(
+            _ => AddExternalDownloadAsync(), _ => !IsBusy && !IsExternalResolving);
+        BrowseExternalDirCommand = new RelayCommand(_ => BrowseExternalDir());
 
         Current = this;
         Queue.CollectionChanged += (_, _) =>
@@ -717,7 +970,7 @@ public class DownloadPageViewModel : ObservableObject
     public void SetSubTab(string? id)
     {
         if (string.IsNullOrWhiteSpace(id)) id = "minecraft";
-        if (id is not ("minecraft" or "mod" or "shader" or "resourcepack" or "modpack" or "map" or "install")) id = "minecraft";
+        if (id is not ("minecraft" or "mod" or "shader" or "resourcepack" or "modpack" or "map" or "install" or "external")) id = "minecraft";
 
         CurrentSubTab = id;
         OnPropertyChanged(nameof(IsMod));
@@ -731,9 +984,14 @@ public class DownloadPageViewModel : ObservableObject
         if (id == "modpack")
             RefreshModpackSources();
 
-        // 「安装」页是表单页，不联网搜索：否则状态栏会一直停在「正在加载…」，而卡片永远不会来。
-        if (id != "install")
+        // 「安装」「外链下载」页是表单页，不联网搜索：否则状态栏会一直停在「正在加载…」，而卡片永远不会来。
+        if (id != "install" && id != "external")
             _ = SearchAsync();
+
+        // 表单页与卡片区共用 Grid.Row=2：切入 / 切出时都要按当前页重新同步筛选行与分页条显隐
+        // （旧页的 IsMap 等字段未变化时不会自行刷新）。
+        RaiseFilterVisibilityChanged();
+        OnPropertyChanged(nameof(HasPaging));
     }
 
     /// <summary>刷新整合包来源列表（当前仅 Modrinth 常驻）。</summary>
@@ -1391,6 +1649,9 @@ public class DownloadPageViewModel : ObservableObject
                     local.Slug ?? "", Progress(local), local.Cts.Token),
                 "version" => (await LauncherService.Instance.InstallVersionAsync(
                     local.ProjectId, local.InstallLoader, Progress(local), local.Cts.Token)) is not null,
+                // 自定义外链：用户给定的直链 + 文件名，直接落到所选目录（不校验 SHA1）
+                "external" => await LauncherService.Instance.DownloadModFileAsync(
+                    local.FileUrl!, local.FileName!, null, local.TargetDir, Progress(local), local.Cts.Token),
                 // bug #14：详情页指定了版本时按该版本的文件直链下载，避免装到自动挑选的其它版本
                 _ => !string.IsNullOrEmpty(local.FileUrl) && !string.IsNullOrEmpty(local.FileName)
                     ? await LauncherService.Instance.DownloadModFileAsync(
