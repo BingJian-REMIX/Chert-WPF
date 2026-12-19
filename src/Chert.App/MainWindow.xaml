@@ -148,7 +148,7 @@
 
                                  StrokeDashArray="{Binding DownloadProgress, Source={x:Static vm:StatusBarViewModel.Current},
 
-                                    Converter={StaticResource ProgressToRingDash}, ConverterParameter=106.8}"
+                                    Converter={StaticResource ProgressToRingDash}, ConverterParameter='106.8,3'}"
 
                                  StrokeDashCap="Round" Fill="Transparent" RenderTransformOrigin="0.5,0.5">
 

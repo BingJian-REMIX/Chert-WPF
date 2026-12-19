@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using System.Windows.Input;
 using Chert.App.ViewModels;
 
 namespace Chert.App.Views;
@@ -21,10 +22,24 @@ public partial class DownloadPageView : UserControl
         MotionFX.SlideSwap(ContentHost, () => ViewModel.SetSubTab(id));
     }
 
-    /// <summary>全局搜索：预填搜索关键词并触发搜索。</summary>
+    /// <summary>
+    /// 全局搜索：先选对副标签（版本号 → Minecraft，其余默认 Mod 搜索）再一次性带关键词搜索。
+    /// 此前不改副标签，默认停在 Minecraft 页按版本号过滤 Mod 关键词，结果恒为「未找到结果」。
+    /// </summary>
     public void SetSearchKeyword(string keyword)
     {
+        var target = ViewModel.ResolveSearchSubTab(keyword);
+        if (!string.Equals(ViewModel.CurrentSubTab, target, System.StringComparison.Ordinal))
+            ViewModel.SetSubTab(target, autoSearch: false);
         ViewModel.Query = keyword;
         ViewModel.SearchCommand.Execute(null);
+    }
+
+    /// <summary>下载页搜索框回车即搜索（此前只有点「搜索」按钮才触发）。</summary>
+    private void SearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ViewModel.SearchCommand.Execute(null);
+        e.Handled = true;
     }
 }

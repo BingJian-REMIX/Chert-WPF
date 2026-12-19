@@ -27,7 +27,7 @@ public abstract class InstallerBase
     /// <summary>获取官方/BMCLAPI 版本清单。</summary>
     protected async Task<VersionManifest> GetVersionManifestAsync(CancellationToken ct = default)
     {
-        var json = await MirrorPolicy.GetStringWithFallback(MirrorPolicy.VersionManifestUrls(), Client, ct);
+        var json = await MirrorPolicy.GetVersionManifestJsonAsync(Client, ct);
         return System.Text.Json.JsonSerializer.Deserialize<VersionManifest>(json)
                ?? throw new InvalidOperationException("无法解析版本清单");
     }

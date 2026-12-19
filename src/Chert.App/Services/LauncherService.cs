@@ -260,7 +260,7 @@ public class LauncherService : ILogger
     {
         try
         {
-            var json = await MirrorPolicy.GetStringWithFallback(MirrorPolicy.VersionManifestUrls(), _client);
+            var json = await MirrorPolicy.GetVersionManifestJsonAsync(_client);
             var manifest = System.Text.Json.JsonSerializer.Deserialize<VersionManifest>(json);
             return manifest?.Versions.Select(v => v.Id).ToList() ?? new List<string>();
         }
@@ -323,16 +323,19 @@ public class LauncherService : ILogger
     /// <summary>返回完整版本清单条目（含类型 / 发布时间），供下载页 Minecraft 子页列举与分类。</summary>
     public async Task<List<VersionEntry>> GetVanillaVersionsDetailedAsync()
     {
-        try
-        {
-            var json = await MirrorPolicy.GetStringWithFallback(MirrorPolicy.VersionManifestUrls(), _client);
-            var manifest = System.Text.Json.JsonSerializer.Deserialize<VersionManifest>(json);
-            return manifest?.Versions ?? new List<VersionEntry>();
-        }
-        catch
-        {
-            return new List<VersionEntry>();
-        }
+        try { return await FetchVanillaVersionsDetailedAsync(); }
+        catch { return new List<VersionEntry>(); }
+    }
+
+    /// <summary>
+    /// 与 <see cref="GetVanillaVersionsDetailedAsync"/> 相同，但远端失败时抛出异常：
+    /// 下载页据此区分「远端不可达」和「关键词无匹配」，并在下次搜索时重试。
+    /// </summary>
+    public async Task<List<VersionEntry>> FetchVanillaVersionsDetailedAsync(CancellationToken ct = default)
+    {
+        var json = await MirrorPolicy.GetVersionManifestJsonAsync(_client, ct);
+        var manifest = System.Text.Json.JsonSerializer.Deserialize<VersionManifest>(json);
+        return manifest?.Versions ?? new List<VersionEntry>();
     }
 
     /// <summary>

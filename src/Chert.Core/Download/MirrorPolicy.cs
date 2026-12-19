@@ -27,6 +27,17 @@ public static class MirrorPolicy
         => Order(GameConstants.BmclapiVersionManifest, GameConstants.OfficialVersionManifest);
 
     /// <summary>
+    /// 版本清单单源超时。默认 HttpClient.Timeout 是 100 秒，镜像直连无响应时
+    /// 下载中心会在 100 秒内一直空白、用户误以为「Minecraft 没有版本」；
+    /// 限制单源 6 秒，超时立即回退下一个源（官方源通常 1 秒内返回）。
+    /// </summary>
+    public static readonly TimeSpan VersionManifestTimeout = TimeSpan.FromSeconds(6);
+
+    /// <summary>获取版本清单 JSON（按偏好顺序尝试，单源超时后立刻回退）。</summary>
+    public static Task<string> GetVersionManifestJsonAsync(HttpClient client, CancellationToken ct = default)
+        => GetStringWithFallback(VersionManifestUrls(), client, ct, VersionManifestTimeout);
+
+    /// <summary>
     /// 版本 JSON 候选 URL。官方源需要 manifest 中的 url，这里传入其官方地址作为回退。
     /// BMCLAPI 的正确路径为 <c>/version/{id}/json</c>；漏掉结尾的 <c>/json</c> 会 404（bug #20，已实测确认）。
     /// </summary>
@@ -104,13 +115,20 @@ public static class MirrorPolicy
         return null;
     }
 
-    /// <summary>依次尝试候选 URL，返回首个成功的内容。全部失败抛异常。</summary>
-    public static async Task<string> GetStringWithFallback(IEnumerable<string> urls, HttpClient client, CancellationToken ct = default)
+    /// <summary>
+    /// 依次尝试候选 URL，返回首个成功的内容。全部失败抛异常。
+    /// <paramref name="perUrlTimeout"/> 非空时对每个源单独限时，超时后立刻换下一个源。
+    /// </summary>
+    public static async Task<string> GetStringWithFallback(IEnumerable<string> urls, HttpClient client, CancellationToken ct = default, TimeSpan? perUrlTimeout = null)
     {
         var last = (Exception?)null;
         foreach (var url in urls)
         {
-            try { return await client.GetStringAsync(url, ct); }
+            using var timeoutCts = perUrlTimeout is { } limit
+                ? CancellationTokenSource.CreateLinkedTokenSource(ct)
+                : null;
+            if (timeoutCts is not null) timeoutCts.CancelAfter(perUrlTimeout!.Value);
+            try { return await client.GetStringAsync(url, timeoutCts?.Token ?? ct); }
             catch (Exception ex) { last = ex; }
         }
         throw new HttpRequestException($"所有镜像源均失败：{string.Join(", ", urls)}", last);

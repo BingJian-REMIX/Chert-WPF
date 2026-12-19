@@ -262,7 +262,8 @@
 
                 Visibility="{Binding ShowTopSearch, Converter={StaticResource BoolToVisibility}}">
 
-            <TextBox Width="240" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.m109}"/>
+            <TextBox Width="240" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" ToolTip="{theme:Loc dl.m109}"
+                     KeyDown="SearchBox_KeyDown"/>
 
             <Button Content="{theme:Loc mods.search}" Command="{Binding SearchCommand}" Margin="8,0,0,0" Padding="12,2"
 

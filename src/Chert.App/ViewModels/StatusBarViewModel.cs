@@ -27,6 +27,7 @@ public class StatusBarViewModel : ObservableObject
     private string _javaVersionText = "检测中…";
     private int _installedCount;
     private double _downloadProgress;      // 0-100
+    private int _activeDownloads;
     private string _downloadText = "空闲";
     private string _networkStatusText = "未探测";
     private bool _isNetworkOk;
@@ -57,8 +58,37 @@ public class StatusBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>是否有正在进行的下载任务（驱动标题栏下载按钮的环形进度显隐）。</summary>
-    public bool IsDownloading => _downloadProgress is > 0 and < 100;
+    /// <summary>
+    /// 是否有正在进行的下载任务（驱动标题栏下载按钮的环形进度显隐）。
+    /// 两个来源：① <see cref="BeginDownloadActivity"/> 显式标记的队列/任务区间
+    /// （任务刚启动进度还是 0%、或并行任务里有一个先跑到 100% 时，环都不该闪隐）；
+    /// ② 旧的按进度推断（0&lt;p&lt;100），兼容未显式打点的下载入口（Java 自动安装、补全前置原版等）。
+    /// </summary>
+    public bool IsDownloading => _activeDownloads > 0 || _downloadProgress is > 0 and < 100;
+
+    /// <summary>显式标记「开始一段有下载/安装任务在跑」的区间（可嵌套，需与 End 配对）。</summary>
+    public void BeginDownloadActivity()
+    {
+        if (Application.Current?.Dispatcher is { } d && !d.CheckAccess())
+        {
+            d.BeginInvoke(new Action(BeginDownloadActivity));
+            return;
+        }
+        _activeDownloads++;
+        OnPropertyChanged(nameof(IsDownloading));
+    }
+
+    /// <summary>结束一段下载活动；计数归零后环形进度随之隐藏。</summary>
+    public void EndDownloadActivity()
+    {
+        if (Application.Current?.Dispatcher is { } d && !d.CheckAccess())
+        {
+            d.BeginInvoke(new Action(EndDownloadActivity));
+            return;
+        }
+        if (_activeDownloads > 0) _activeDownloads--;
+        OnPropertyChanged(nameof(IsDownloading));
+    }
 
     public string DownloadText
     {

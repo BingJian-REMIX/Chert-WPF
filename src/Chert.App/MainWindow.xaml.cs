@@ -4943,13 +4943,25 @@ public partial class MainWindow : Window
 
 
 
-        // 默认：跳转到下载页并设置搜索词
+        // 默认：跳转到下载页并按关键词选对副页（版本号 → Minecraft，其余默认 Mod 搜索）
 
         NavigateTo(MainTabKind.Download);
 
         if (_pages[MainTabKind.Download] is DownloadPageView dpv)
 
         {
+
+            // 同步侧边栏选中态到真正要搜索的副页：此前固定沿用 Minecraft 副页，
+
+            // 在其它页面用全局搜索 Mod 名会落在 Minecraft 页过滤版本，结果显示「未找到结果」。
+
+            var targetSub = dpv.ViewModel.ResolveSearchSubTab(text);
+
+            _sidebarState.Select(targetSub);
+
+            UpdateSidebarSelection();
+
+            SyncTopTabsSelection(targetSub);
 
             dpv.SetSearchKeyword(text);
 

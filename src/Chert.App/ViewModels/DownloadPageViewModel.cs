@@ -155,6 +155,8 @@ public class DownloadPageViewModel : ObservableObject
     // 注意：本命名空间下另有一个用于版本列表页展示的 VersionEntry（仅 Id/Type），
     // 会屏蔽 using 别名，故此处用完全限定名指向 Core 的清单实体（带 Url / ReleaseTime）。
     private List<Chert.Core.Models.VersionEntry>? _versionEntries;
+    /// <summary>版本清单拉取失败/为空时的原因（正常为 null），用于状态栏提示而不是笼统的「未找到结果」。</summary>
+    private string? _versionError;
     private string _selectedVersionType = "all";
     private DownloadCardItem? _currentInstallVersion;
     private bool _isInstallOpen;
@@ -966,8 +968,11 @@ public class DownloadPageViewModel : ObservableObject
     /// <summary>队列是否非空（控制标题栏下载按钮角标显隐）。</summary>
     public bool HasQueue => Queue.Count > 0;
 
-    /// <summary>切换副标签（由 MainWindow 侧边栏路由调用）。</summary>
-    public void SetSubTab(string? id)
+    /// <summary>
+    /// 切换副标签（由 MainWindow 侧边栏路由调用）。
+    /// <paramref name="autoSearch"/> 为 false 时只切换状态不立即搜索（供全局搜索先选好副标签再一次性带关键词搜索）。
+    /// </summary>
+    public void SetSubTab(string? id, bool autoSearch = true)
     {
         if (string.IsNullOrWhiteSpace(id)) id = "minecraft";
         if (id is not ("minecraft" or "mod" or "shader" or "resourcepack" or "modpack" or "map" or "install" or "external")) id = "minecraft";
@@ -985,7 +990,7 @@ public class DownloadPageViewModel : ObservableObject
             RefreshModpackSources();
 
         // 「安装」「外链下载」页是表单页，不联网搜索：否则状态栏会一直停在「正在加载…」，而卡片永远不会来。
-        if (id != "install" && id != "external")
+        if (autoSearch && id != "install" && id != "external")
             _ = SearchAsync();
 
         // 表单页与卡片区共用 Grid.Row=2：切入 / 切出时都要按当前页重新同步筛选行与分页条显隐
@@ -1137,11 +1142,28 @@ public class DownloadPageViewModel : ObservableObject
             if (token.IsCancellationRequested || !string.Equals(tabAtStart, CurrentSubTab, StringComparison.Ordinal))
                 return;
 
-            StatusMessage = Cards.Count > 0
-                ? TotalPages > 1
-                    ? $"找到 {Cards.Count} 个结果（第 {Page} / {TotalPages} 页）"
-                    : $"找到 {Cards.Count} 个结果"
-                : "未找到结果";
+            if (IsMinecraft)
+            {
+                // Minecraft 页的结果在 VersionGroups 里，Cards 恒为空：
+                // 此前沿用 Cards.Count 判断导致页面明明列出了版本还显示「未找到结果」。
+                var total = _versionEntries?.Count ?? 0;
+                var shown = VersionGroups.Sum(g => g.Count);
+                StatusMessage = _versionError is not null
+                    ? _versionError
+                    : total == 0
+                        ? "版本列表为空（远端版本源未返回数据）"
+                        : shown == 0
+                            ? $"没有匹配的版本（共 {total} 个版本）"
+                            : $"找到 {shown} 个版本";
+            }
+            else
+            {
+                StatusMessage = Cards.Count > 0
+                    ? TotalPages > 1
+                        ? $"找到 {Cards.Count} 个结果（第 {Page} / {TotalPages} 页）"
+                        : $"找到 {Cards.Count} 个结果"
+                    : "未找到结果";
+            }
         }
         catch (Exception ex)
         {
@@ -1189,13 +1211,42 @@ public class DownloadPageViewModel : ObservableObject
 
     private async Task LoadVersionsAsync()
     {
-        if (_versionEntries is null)
+        // 空列表不缓存：此前首次拉取失败（远端超时/不可达）会留下空 List 并永久命中缓存，
+        // 之后网络恢复或点「搜索」也永远显示无版本，只能重启启动器。
+        if (_versionEntries is null || _versionEntries.Count == 0)
         {
-            try { _versionEntries = await LauncherService.Instance.GetVanillaVersionsDetailedAsync(); }
-            catch { _versionEntries = new List<Chert.Core.Models.VersionEntry>(); }
+            _versionError = null;
+            try
+            {
+                _versionEntries = await LauncherService.Instance.FetchVanillaVersionsDetailedAsync();
+                if (_versionEntries.Count == 0)
+                    _versionError = "版本列表为空：远端版本源未返回任何版本，请稍后重试";
+            }
+            catch (Exception ex)
+            {
+                _versionEntries = new List<Chert.Core.Models.VersionEntry>();
+                _versionError = $"版本列表获取失败（远端源不可达）：{ex.Message}";
+            }
         }
         ApplyVersionFilter();
     }
+
+    /// <summary>关键词是否像 Minecraft 版本号（1.20.1 / 26.4.1 / 1.21-pre1 / 24w14a）。</summary>
+    public static bool LooksLikeMinecraftVersion(string? keyword) =>
+        !string.IsNullOrWhiteSpace(keyword)
+        && Regex.IsMatch(keyword.Trim(),
+            @"^(?:\d+\.\d+(?:\.\d+)?(?:[- ].*)?|\d{2}w\d{2}[a-z])$",
+            RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// 全局搜索跳转到下载页时应选中的副标签：
+    /// 关键词像版本号（1.20.1 / 24w14a）→ Minecraft 版本页，否则一律 → Mod 搜索。
+    /// 不能沿用上次停留的副标签：默认停在 Minecraft 页时会把 Mod 关键词拿去过滤版本号，
+    /// 上次停在光影/地图等页时也会搜不到 Mod，表现为「搜索无跳转 / 无结果」。
+    /// 页内搜索框不受影响，仍在当前副标签内搜索。
+    /// </summary>
+    public string ResolveSearchSubTab(string? keyword)
+        => LooksLikeMinecraftVersion(keyword) ? "minecraft" : "mod";
 
     /// <summary>
     /// 按搜索词与版本类型本地筛选（无网络），按大版本分组填充折叠卡片（bug #21：
@@ -1579,6 +1630,8 @@ public class DownloadPageViewModel : ObservableObject
     {
         if (IsBusy) return;     // 已有轮次在跑，新加入的项由该轮次顺带处理
         IsBusy = true;
+        // 队列一启动就点亮标题栏环形进度（不等第一块数据到达），整个轮次结束后熄灭
+        StatusBarViewModel.Current.BeginDownloadActivity();
         try
         {
             while (true)
@@ -1613,6 +1666,8 @@ public class DownloadPageViewModel : ObservableObject
         }
         finally
         {
+            StatusBarViewModel.Current.DownloadProgress = 0;
+            StatusBarViewModel.Current.EndDownloadActivity();
             IsBusy = false;
         }
     }
@@ -1711,10 +1766,24 @@ public class DownloadPageViewModel : ObservableObject
     private static IProgress<double> Progress(DownloadQueueItem item) =>
         new Progress<double>(p =>
         {
-            item.Progress = p * 100;
-            StatusBarViewModel.Current.DownloadProgress = p * 100;
+            item.Progress = Math.Clamp(p, 0, 1) * 100;
+            // 标题栏环形进度取「队列活跃项平均进度」：此前谁回调就写谁的百分比，
+            // 并发下载时来回跳，且任一项到 100% 就把整个环写满/隐藏。
+            UpdateQueueProgress();
             StatusBarViewModel.Current.DownloadText = $"下载 {item.Title}：{p:P0}";
         });
+
+    /// <summary>把队列里活跃项的平均进度写入标题栏环形进度。</summary>
+    private static void UpdateQueueProgress()
+    {
+        var vm = Current;
+        if (vm?.Queue is null) return;
+        var active = vm.Queue.Where(q => q.Kind != "java"
+            && q.Status is "下载中" or "安装中" or "排队中" or "已暂停").ToList();
+        if (active.Count == 0) return;
+        var avg = active.Average(q => q.Progress);
+        StatusBarViewModel.Current.DownloadProgress = Math.Clamp(avg, 0, 100);
+    }
 
     private void PauseItem(DownloadQueueItem? item)
     {
