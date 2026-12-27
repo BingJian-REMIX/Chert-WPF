@@ -124,9 +124,14 @@
 
                 <!-- 下载进度按钮：无框无底，仅保留环形进度条（bug2.txt #76） -->
 
+                <!-- Padding=0 必须显式写：全局隐式 Button 样式带 Padding=12,6，40x40 按钮内容区只剩 16x28，
+                     34px 的环会被压扁/裁切且偏离圆心（Claw/RingVerify 独立工程实测复现并验证修复） -->
+
                 <Button x:Name="DownloadPopupBtn" Grid.Column="1" Width="40" Height="40"
 
                         Margin="6,0,0,0" Cursor="Hand" Background="Transparent" BorderThickness="0"
+
+                        Padding="0"
 
                         ToolTip="下载队列 / 进度" Click="DownloadPopupBtn_Click">
 
