@@ -180,13 +180,13 @@
 
                    Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
 
-                   HorizontalOffset="-260" VerticalOffset="6">
+                   HorizontalOffset="-320" VerticalOffset="6">
 
                 <Border Background="{DynamicResource CardBackground}"
 
                         BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1"
 
-                        CornerRadius="8" Width="420" Padding="12">
+                        CornerRadius="8" Width="480" Padding="12">
 
                     <Border.Effect>
 
@@ -270,6 +270,12 @@
 
                                             <ColumnDefinition Width="Auto"/>
 
+                                            <ColumnDefinition Width="Auto"/>
+
+                                            <ColumnDefinition Width="Auto"/>
+
+                                            <ColumnDefinition Width="Auto"/>
+
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0" Margin="0,0,8,0">
@@ -305,7 +311,7 @@
                                                 IsEnabled="{Binding Status, Converter={StaticResource QueueActionEnabledConverter}, ConverterParameter='pause'}"
                                                 ToolTip="{Binding Status, Converter={StaticResource QueueActionHint}, ConverterParameter='pause'}"/>
 
-                                        <Button Grid.Column="3" Content="{theme:Loc btn.cancel}" Padding="6,2"
+                                        <Button Grid.Column="3" Content="{theme:Loc btn.cancel}" Padding="6,2" Margin="0,0,4,0"
 
                                                 Command="{Binding DataContext.CancelItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
 
@@ -313,6 +319,33 @@
 
                                                 IsEnabled="{Binding Status, Converter={StaticResource QueueActionEnabledConverter}, ConverterParameter='cancel'}"
                                                 ToolTip="{Binding Status, Converter={StaticResource QueueActionHint}, ConverterParameter='cancel'}"/>
+
+                                        <Button Grid.Column="4" Content="{theme:Loc dl.resume}" Padding="6,2" Margin="0,0,4,0"
+
+                                                Command="{Binding DataContext.ResumeItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+
+                                                CommandParameter="{Binding}"
+
+                                                IsEnabled="{Binding Status, Converter={StaticResource QueueActionEnabledConverter}, ConverterParameter='resume'}"
+                                                ToolTip="{Binding Status, Converter={StaticResource QueueActionHint}, ConverterParameter='resume'}"/>
+
+                                        <Button Grid.Column="5" Content="{theme:Loc dl.retry}" Padding="6,2" Margin="0,0,4,0"
+
+                                                Command="{Binding DataContext.RetryItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+
+                                                CommandParameter="{Binding}"
+
+                                                IsEnabled="{Binding Status, Converter={StaticResource QueueActionEnabledConverter}, ConverterParameter='retry'}"
+                                                ToolTip="{Binding Status, Converter={StaticResource QueueActionHint}, ConverterParameter='retry'}"/>
+
+                                        <Button Grid.Column="6" Content="{theme:Loc btn.delete}" Padding="6,2"
+
+                                                Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+
+                                                CommandParameter="{Binding}"
+
+                                                IsEnabled="{Binding Status, Converter={StaticResource QueueActionEnabledConverter}, ConverterParameter='remove'}"
+                                                ToolTip="{Binding Status, Converter={StaticResource QueueActionHint}, ConverterParameter='remove'}"/>
 
                                     </Grid>
 

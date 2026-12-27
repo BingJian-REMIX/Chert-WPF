@@ -29,6 +29,10 @@ public sealed class QueueActionEnabledConverter : IValueConverter
         if (action == "retry")
             return status is "失败" or "已取消";
 
+        // 「删除」：把不活跃的项移出队列（失败项此前两个按钮都是灰的，堆在队列里删不掉）
+        if (action == "remove")
+            return status is "失败" or "已取消" or "已完成" or "已暂停";
+
         return false;
     }
 

@@ -819,6 +819,9 @@ public class DownloadPageViewModel : ObservableObject
 
     /// <summary>重试：失败 / 已取消的项再来一次（配合断点续传，不会从头开始）。</summary>
     public ICommand RetryItemCommand { get; }
+
+    /// <summary>删除：把不活跃的项移出队列（失败项唯一的手动清理入口）。</summary>
+    public ICommand RemoveItemCommand { get; }
     public ICommand OpenDetailCommand { get; }
     public ICommand ChangeMapPageCommand { get; }
 
@@ -870,6 +873,7 @@ public class DownloadPageViewModel : ObservableObject
         CancelItemCommand = new RelayCommand(p => CancelItem(p as DownloadQueueItem));
         ResumeItemCommand = new RelayCommand(p => ResumeItem(p as DownloadQueueItem));
         RetryItemCommand = new RelayCommand(p => RetryItem(p as DownloadQueueItem));
+        RemoveItemCommand = new RelayCommand(p => RemoveItem(p as DownloadQueueItem));
         OpenDetailCommand = new RelayCommand(p => OpenDetail(p as DownloadCardItem));
         ChangeMapPageCommand = new RelayCommand(p => ChangePage(p as string));
         ChangePageCommand = new RelayCommand(p => ChangePage(p as string));
@@ -1761,6 +1765,14 @@ public class DownloadPageViewModel : ObservableObject
         item.Status = "排队中";
         item.Progress = 0;
         if (!IsBusy) _ = StartQueueAsync();
+    }
+
+    /// <summary>把项从队列里删掉（失败/已取消/已暂停项的手动清理入口）。</summary>
+    private void RemoveItem(DownloadQueueItem? item)
+    {
+        if (item is null) return;
+        item.Cts?.Cancel();       // 仍在跑的（已暂停项）顺手掐断，避免后台继续写文件
+        Queue.Remove(item);
     }
 
     private static IProgress<double> Progress(DownloadQueueItem item) =>
