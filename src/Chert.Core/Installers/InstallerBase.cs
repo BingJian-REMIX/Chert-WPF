@@ -117,6 +117,7 @@ public abstract class InstallerBase
                     ?? throw new InvalidOperationException("无法解析资源索引");
 
         var indexPath = Path.Combine(GameRoot, "assets", "indexes", version.AssetIndex.Id + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(indexPath)!);   // 全新实例目录没有 assets/indexes，不建会 DirectoryNotFound
         await File.WriteAllTextAsync(indexPath, indexJson, ct);
 
         var items = index.Objects.Select(kv =>
