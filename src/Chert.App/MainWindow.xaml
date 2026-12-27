@@ -36,6 +36,8 @@
 
         <conv:QueueActionHintConverter x:Key="QueueActionHint"/>
 
+        <conv:ContrastForegroundConverter x:Key="ContrastForeground"/>
+
     </Window.Resources>
 
     <!-- 让 WindowStyle=None 窗口真正无边框：消除 Windows 在窗口最外缘残留的 DWM 白边；
@@ -143,13 +145,13 @@
 
                                 Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
 
-                        <!-- 背景轨：半透明主题色，避免暗色下出现黑环 -->
+                        <!-- 背景轨：跟随标题栏背景自适应明暗的半透明对比色（浅色标题栏不再白上白） -->
 
-                        <Ellipse Width="34" Height="34" Stroke="#55FFFFFF" StrokeThickness="3" Fill="Transparent"/>
+                        <Ellipse Width="34" Height="34" Stroke="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=track}" StrokeThickness="3" Fill="Transparent"/>
 
-                        <!-- 进度环：主题前景色，实时，以图标中心为圆心 -->
+                        <!-- 进度环：按标题栏背景亮度在白色/近黑之间自适应，避免和自定义标题栏同色；实时，以图标中心为圆心 -->
 
-                        <Ellipse Width="34" Height="34" Stroke="White" StrokeThickness="3"
+                        <Ellipse Width="34" Height="34" Stroke="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}" StrokeThickness="3"
 
                                  StrokeDashArray="{Binding DownloadProgress, Source={x:Static vm:StatusBarViewModel.Current},
 
