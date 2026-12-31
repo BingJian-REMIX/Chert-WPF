@@ -18,10 +18,13 @@ public static class IconImage
     /// 当 <see cref="IconManager.HighDpi"/> 开启时优先加载 <c>@2x</c> 高清资源，
     /// 失败则回退到 1x；关闭时直接使用 1x。
     /// </remarks>
-    public static ImageSource? Get(string? token, int size = 24)
+    public static ImageSource? Get(string? token, int size = 24, string? tone = null)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
-        var theme = ThemeManager.Current == ThemeType.Light ? "light" : "dark";
+        // tone 非空时强制图标组（标题栏自定义浅色背景需要深色图标，不能跟应用主题走）
+        var theme = tone is "light" or "dark"
+            ? tone
+            : (ThemeManager.Current == ThemeType.Light ? "light" : "dark");
 
         if (IconManager.HighDpi)
         {

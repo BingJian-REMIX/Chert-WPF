@@ -92,7 +92,7 @@
 
             <TextBlock x:Name="BrandText" Grid.Column="0" Text="Chert Launcher" FontSize="17" FontWeight="Bold"
 
-                       Foreground="{DynamicResource TitleBarForeground}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                       Foreground="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}" VerticalAlignment="Center" Margin="16,0,0,0"/>
 
 
 
@@ -114,9 +114,9 @@
 
                          Padding="8,4" FontSize="12"
 
-                         Background="#30FFFFFF" Foreground="White" CaretBrush="White"
+                         Background="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=soft}" Foreground="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}" CaretBrush="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}"
 
-                         BorderBrush="#40FFFFFF" BorderThickness="1"
+                         BorderBrush="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=line}" BorderThickness="1"
 
                          ToolTip="{theme:Loc dl.search_hint}"
 
@@ -169,7 +169,7 @@
 
                     </Grid>
 
-                    <theme:PngIcon Token="download" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <theme:PngIcon Token="download" Size="14" Tone="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=tone}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                     
 
@@ -384,7 +384,7 @@
 
                 <Button x:Name="BtnMin" Width="36" Height="30" Click="BtnMin_Click">
 
-                    <theme:PngIcon Token="minimize" Size="12"/>
+                    <theme:PngIcon Token="minimize" Size="12" Tone="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=tone}"/>
 
                     <Button.Style>
 
@@ -418,7 +418,7 @@
 
                                 <Trigger Property="IsMouseOver" Value="True">
 
-                                    <Setter Property="Background" Value="#33FFFFFF" />
+                                    <Setter Property="Background" Value="#33808080" />
 
                                 </Trigger>
 
@@ -434,9 +434,9 @@
 
                     <Grid>
 
-                        <TextBlock x:Name="MaxIcon" Text="&#x25A1;" FontSize="12" Foreground="{DynamicResource TitleBarForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible"/>
+                        <TextBlock x:Name="MaxIcon" Text="&#x25A1;" FontSize="12" Foreground="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Visible"/>
 
-                        <TextBlock x:Name="RestoreIcon" Text="&#x1F5D6;" FontSize="12" Foreground="{DynamicResource TitleBarForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="RestoreIcon" Text="&#x1F5D6;" FontSize="12" Foreground="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
 
                     </Grid>
 
@@ -472,7 +472,7 @@
 
                                 <Trigger Property="IsMouseOver" Value="True">
 
-                                    <Setter Property="Background" Value="#33FFFFFF" />
+                                    <Setter Property="Background" Value="#33808080" />
 
                                 </Trigger>
 
@@ -486,7 +486,7 @@
 
                 <Button x:Name="BtnClose" Width="36" Height="30" Click="BtnClose_Click">
 
-                    <theme:PngIcon Token="close" Size="12"/>
+                    <theme:PngIcon Token="close" Size="12" Tone="{Binding Background, ElementName=TitleBar, Converter={StaticResource ContrastForeground}, ConverterParameter=tone}"/>
 
                     <Button.Style>
 

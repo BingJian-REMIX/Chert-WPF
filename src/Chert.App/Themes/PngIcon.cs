@@ -36,6 +36,21 @@ public sealed class PngIcon : Image
         set => SetValue(SizeProperty, value);
     }
 
+    public static readonly DependencyProperty ToneProperty =
+        DependencyProperty.Register(nameof(Tone), typeof(string), typeof(PngIcon),
+            new PropertyMetadata(null, OnPropChanged));
+
+    /// <summary>
+    /// 强制图标变体：null/空 = 跟随应用主题；<c>"light"</c> = 浅底用的深色图标组；
+    /// <c>"dark"</c> = 深底用的白色图标组。标题栏图标绑到标题栏背景的对比色，
+    /// 避免自定义浅色标题栏时白色图标与背景同色。
+    /// </summary>
+    public string? Tone
+    {
+        get => (string?)GetValue(ToneProperty);
+        set => SetValue(ToneProperty, value);
+    }
+
     public PngIcon()
     {
         SnapsToDevicePixels = true;
@@ -58,7 +73,7 @@ public sealed class PngIcon : Image
 
     private void Reload()
     {
-        Source = IconImage.Get(Token, Size);
+        Source = IconImage.Get(Token, Size, Tone);
         Width = Size;
         Height = Size;
     }
