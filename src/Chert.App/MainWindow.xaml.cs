@@ -3493,9 +3493,11 @@ public partial class MainWindow : Window
 
         {
 
-            // 灵动：标题栏透明 + 侧栏透明 + 内容区变圆角彩色卡片
+            // 灵动：标题栏/侧栏用窗口底纹实色（与透明同效果）+ 内容区变圆角彩色卡片。
+            // 不能写 Brushes.Transparent：标题栏前景按背景亮度自适应，透明(alpha=0)无法判定对比色
+            // 会回退成白色，在亮色主题的浅灰底上变成白底白字；用 WindowBackground 动态资源则随亮暗主题走。
 
-            TitleBar.Background = Brushes.Transparent;
+            TitleBar.SetResourceReference(Panel.BackgroundProperty, "WindowBackground");
 
             SidebarRoot.Visibility = Visibility.Visible;
 
