@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Chert.App.Services;
+using Chert.Core.Launcher;
 using Chert.Core.Mods;
 using Chert.Core.Profiles;
 using Chert.Core.Toolbox;
@@ -149,6 +150,8 @@ internal static class Program
 
         var svc = new LauncherService(_gameRoot);
         svc.Logged += msg => Info($"[Chert] {msg}");
+        // 把游戏 stdout/stderr 透传到终端：Java 版本不兼容等早期失败只在这里能看到原因
+        GameLauncher.GameOutputLine += msg => Info($"[MC] {msg}");
 
         Info($"启动版本: {versionId}");
         try
@@ -174,9 +177,11 @@ internal static class Program
             }
 
             if (result.CrashReportPath is not null)
-                Info($"检测到崩溃报告: {result.CrashReportPath} (退出码 {result.ExitCode})");
+                Err($"检测到崩溃报告: {result.CrashReportPath} (退出码 {result.ExitCode})");
+            else if (result.ExitCode != 0)
+                Err($"游戏异常退出 (退出码 {result.ExitCode})，未生成崩溃报告；请检查上方 [MC] 输出 / logs/latest.log 或 Java 版本");
             else
-                Info($"游戏正常退出 (退出码 {result.ExitCode})");
+                Info("游戏正常退出 (退出码 0)");
             return result.ExitCode;
         }
         catch (Exception ex)
@@ -652,7 +657,10 @@ internal static class Program
 
             try
             {
-                var converted = Convert.ChangeType(val, prop.PropertyType);
+                // 枚举配置项（如 downloadSource=OfficialFirst）不能用 Convert.ChangeType，需 Enum.Parse
+                var converted = prop.PropertyType.IsEnum
+                    ? Enum.Parse(prop.PropertyType, val, ignoreCase: true)
+                    : Convert.ChangeType(val, prop.PropertyType);
                 prop.SetValue(profile, converted);
                 ProfileStore.Save(profile);
                 if (_json) WriteJson(new { set = true, key = prop.Name, value = converted?.ToString() });

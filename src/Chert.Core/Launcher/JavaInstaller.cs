@@ -1,6 +1,8 @@
 using System;
 
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Chert.Core.Download;
 using Chert.Core.Utils;
 
@@ -70,6 +72,63 @@ public static class JavaInstaller
         catch (Exception ex) { logger?.Log($"Java 安装失败：{ex.Message}"); return null; }
     }
 
+    /// <summary>
+    /// 国内 Adoptium 镜像（官方 API 会 302 到 GitHub Releases，国内常连不上/超时）。
+    /// 清华为大写 Adoptium，南大为小写 adoptium，路径其余相同：/{major}/jdk/{arch}/windows/。
+    /// </summary>
+    private static readonly string[] TemurinMirrorBases =
+    {
+        "https://mirrors.tuna.tsinghua.edu.cn/Adoptium",
+        "https://mirrors.nju.edu.cn/adoptium",
+    };
+
+    private static readonly Regex TemurinZipNameRx = new(
+        @"hotspot_(\d+(?:\.\d+)*)_(\d+)\.zip$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// 解析国内 Adoptium 镜像上的最新 Temurin {major} Windows ZIP 直链（列目录页挑版本号最大的 zip）。
+    /// 任一镜像不可达/无文件时静默跳过；非 Windows 暂不扩展（官方源仍可用）。
+    /// </summary>
+    private static async Task<List<string>> ResolveTemurinMirrorUrlsAsync(int major, string arch, CancellationToken ct)
+    {
+        var urls = new List<string>();
+        if (!OperatingSystem.IsWindows()) return urls;
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var nameRx = new Regex(@"(OpenJDK\d+U-jdk_" + Regex.Escape(arch) + @"_windows_hotspot_[^""'<>\s]+\.zip)", RegexOptions.IgnoreCase);
+        foreach (var baseUrl in TemurinMirrorBases)
+        {
+            try
+            {
+                var listingUrl = $"{baseUrl}/{major}/jdk/{arch}/windows/";
+                using var listingCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                listingCts.CancelAfter(TimeSpan.FromSeconds(8));
+                var html = await http.GetStringAsync(listingUrl, listingCts.Token);
+                var names = nameRx.Matches(html).Select(m => m.Groups[1].Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (names.Count == 0) continue;
+                string? best = null;
+                Version? bestVer = null;
+                var bestBuild = -1;
+                foreach (var n in names)
+                {
+                    var m = TemurinZipNameRx.Match(n);
+                    if (!m.Success || !Version.TryParse(m.Groups[1].Value, out var v)) continue;
+                    var b = int.TryParse(m.Groups[2].Value, out var bn) ? bn : 0;
+                    if (best is null || v > bestVer || (v == bestVer && b > bestBuild))
+                    {
+                        best = n; bestVer = v; bestBuild = b;
+                    }
+                }
+                if (best is not null) urls.Add(listingUrl + best);
+            }
+            catch
+            {
+                // 单个镜像不可达不影响其他候选
+            }
+        }
+        return urls;
+    }
+
     public static async Task<JavaInfo?> InstallTemurinAsync(int major,
         string gameRoot,
         IDownloader downloader,
@@ -85,8 +144,15 @@ public static class JavaInstaller
         Directory.CreateDirectory(runtimeDir);
         var zipPath = Path.Combine(runtimeDir, $"temurin-{major}.zip");
 
-        logger?.Log($"下载 Temurin {major} 自 {url}");
-        await downloader.DownloadAsync(new DownloadItem(new[] { url }, zipPath), progress, ct);
+        // 候选源：国内镜像（清华/南大）优先，官方 API（302 到 GitHub Releases）兜底。
+        // 官方源在国内常直接超时；这里不跟「下载源偏好」（那是 BMCLAPI/官方 MC 资源的开关）走，
+        // 否则用户选了「官方优先」会让 Java 自动安装先卡在 GitHub 上。
+        var urls = new List<string>();
+        urls.AddRange(await ResolveTemurinMirrorUrlsAsync(major, arch, ct));
+        urls.Add(url);
+
+        logger?.Log($"下载 Temurin {major} 自 {string.Join(" / ", urls)}");
+        await downloader.DownloadAsync(new DownloadItem(urls, zipPath), progress, ct);
 
         if (!HashUtil.IsZip(zipPath))
             throw new InvalidDataException("下载的 Java 安装包不是有效的 ZIP 文件");
