@@ -1,0 +1,28 @@
+# 云原生开发配置（读取启动按钮所在分支的配置）
+workspace:
+  launch:
+    button:
+      name: 启动Cloud Native Build
+      description: 点击此按钮启动云原生开发环境
+      hoverImage: .cnb/launch-hover.gif
+    cpus: 4
+    disabled: false
+    autoOpenWebIDE: false
+
+# Issue 配置（读取默认分支的配置）
+issue:
+  button:
+    description: ~bug~ 给你喵!
+    hoverImage: https://cnb.cool/my/test/-/git/raw/main/issue-hover.png
+
+# Fork 配置（读取默认分支的配置）
+fork:
+  button:
+    description: Fork 喵~
+    hoverImage: .cnb/fork-hover.png
+
+# 抄作业按钮配置（读取默认分支的配置）
+copyRepo:
+  button:
+    description: Fork 喵~
+    hoverImage: .cnb/copy-hover.png
