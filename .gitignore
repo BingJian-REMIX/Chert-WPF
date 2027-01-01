@@ -13,6 +13,8 @@ dist/
 *.exe
 *.pdb
 *.nupkg
+# RLRS 生态随仓离线包（Rlrs.Protocol / Pumice.P2P），需入库以保证离线可还原
+!third_party/nuget/*.nupkg
 
 # NuGet
 packages/

@@ -17,6 +17,9 @@ public partial class App : Application
     /// <summary>防止崩溃处理过程中重入导致级联弹窗。</summary>
     private static bool _crashHandling;
 
+    /// <summary>RLRS-Protocol 控制面宿主（rlrs.chert），退出时统一注销服务。</summary>
+    private static Chert.Core.Services.Protocol.ProtocolHost? _protocolHost;
+
     /// <summary>
     /// 静态构造函数：注册进程级未处理异常钩子。
     /// 必须在任何实例构造之前注册，才能捕获 Application 基类 LoadBaml（App.xaml 解析）
@@ -235,6 +238,49 @@ public partial class App : Application
         // 进程仍存活的会话不动，等它自己退出时收口。
         try { Chert.Core.Statistics.PlaytimeTracker.ReconcileOpenSessions(GameConstants.DefaultGameRoot); }
         catch { /* 统计补记失败不得阻塞启动 */ }
+
+        // RLRS 生态底座（rlrs.chert）：后台启动 /rlrs 控制面、Pumice 服务表注册与 UDP 47624 能力发现。
+        // 不阻塞 UI 启动，daemon 未运行或端口被占时静默降级，授权由 ChertConsent 弹窗决定。
+        try
+        {
+            var protocolHost = new Chert.Core.Services.Protocol.ProtocolHost(
+                new Chert.Core.Services.Protocol.ProtocolHostOptions
+                {
+                    Consent = new Chert.App.Services.Protocol.ChertConsent(),
+                    GameRoot = GameConstants.DefaultGameRoot,
+                });
+            protocolHost.NotifyChangeReceived += msg =>
+            {
+                try
+                {
+                    string? repo = null;
+                    if (msg.Params is { ValueKind: System.Text.Json.JsonValueKind.Object } p
+                        && p.TryGetProperty("repo", out var r) && r.ValueKind == System.Text.Json.JsonValueKind.String)
+                        repo = r.GetString();
+                    Chert.App.Services.ToastService.Show("RLRS 生态同步",
+                        string.IsNullOrWhiteSpace(repo) ? "收到 Stratic 变更通知" : $"收到 Stratic 变更通知：{repo}",
+                        Chert.App.Services.ToastKind.Info);
+                }
+                catch { /* 提示非关键 */ }
+            };
+            _protocolHost = protocolHost;
+            _ = Task.Run(async () =>
+            {
+                try { await protocolHost.StartAsync(); }
+                catch (Exception ex)
+                {
+                    try { Chert.Core.Toolbox.LogManager.Append(GameConstants.DefaultGameRoot,
+                        "[RLRS-Protocol] 后台启动失败：" + ex.Message); } catch { }
+                }
+            });
+        }
+        catch { /* 生态控制面非关键，失败不影响启动器 */ }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { _protocolHost?.StopAsync().GetAwaiter().GetResult(); } catch { }
+        base.OnExit(e);
     }
 
     /// <summary>

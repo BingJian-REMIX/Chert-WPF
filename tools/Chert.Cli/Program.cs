@@ -4,6 +4,7 @@ using Chert.App.Services;
 using Chert.Core.Launcher;
 using Chert.Core.Mods;
 using Chert.Core.Profiles;
+using Chert.Core.Services.Protocol;
 using Chert.Core.Toolbox;
 using Chert.Core.Utils;
 
@@ -58,10 +59,21 @@ internal static class Program
             "update" or "self-update" => await SelfUpdate(sub),
             "logs" => Logs(sub),
             "completion" => Completion(sub),
+            "protocol" or "--protocoltest" or "protocoltest"
+                or "--issue-token" or "protocol-token" or "--trust" or "--untrust" or "--list-trust"
+                => ProtocolCommand(rest),
             "version" or "--version" => Version(sub),
             "help" or "--help" or "-h" => Help(sub),
             _ => UnknownCommand(cmd)
         };
+    }
+
+    private static int ProtocolCommand(string[] rest)
+    {
+        var args = rest;
+        if (!string.Equals(_gameRoot, GameConstants.DefaultGameRoot, StringComparison.OrdinalIgnoreCase))
+            args = [.. rest, "--game-dir", _gameRoot];
+        return ProtocolCli.Run(args, ensureConsole: false);
     }
 
     // ---------------- 全局开关与输出 ----------------
@@ -916,6 +928,9 @@ internal static class Program
         Console.WriteLine("  update                                         检查启动器自身更新");
         Console.WriteLine("  logs       [--list] [--file <名>] [--lines N]   查看日志");
         Console.WriteLine("  completion <bash|powershell|zsh>                输出 Shell 补全脚本");
+        Console.WriteLine("  protocol   [--port N] [--auto-consent]          RLRS-Protocol /rlrs 控制面（rlrs.chert）");
+        Console.WriteLine("  --protocoltest                                  RLRS-Protocol 宿主自测");
+        Console.WriteLine("  --issue-token / --trust / --untrust / --list-trust  跨进程令牌与信任管理");
         Console.WriteLine("  version");
         Console.WriteLine("  help       [命令]");
         Console.WriteLine();

@@ -51,4 +51,10 @@
     <PackageReference Include="Pumice.P2P" Version="$(PumiceVersion)" />
   </ItemGroup>
 
+  <!-- RLRS-Protocol v1.0 C# SDK：/rlrs WebSocket 控制面、能力注册表、鉴权与 Pumice 桥接。
+       随仓 third_party/nuget 附包，离线可还原（见仓根 NuGet.config）。 -->
+  <ItemGroup>
+    <PackageReference Include="Rlrs.Protocol" Version="1.0.0" />
+  </ItemGroup>
+
 </Project>
