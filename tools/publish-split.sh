@@ -66,6 +66,13 @@ build_all() {
     -p:IncludeNativeLibrariesForSelfExtract=true \
     -o "$OUT_DIR/gui-light"
 
+  # 单文件 publish 会把 None 项 Resources/Chert.ico 打包进 exe，而托盘图标
+  # (TrayIconService.LoadTrayIcon) 仍按程序目录读取 Chert.ico；补回 loose 文件让托盘也用新图标。
+  for _g in gui-full gui-light; do
+    mkdir -p "$OUT_DIR/$_g/Resources"
+    cp "$REPO_ROOT/src/Chert.App/Resources/Chert.ico" "$OUT_DIR/$_g/Resources/Chert.ico"
+  done
+
   # GUI 主程序 exe 统一命名为 “chert launcher.exe”（含配套 pdb）；both-* 由 gui 目录复制，自然继承新名
   for _g in gui-full gui-light; do
     if [ -f "$OUT_DIR/$_g/Chert.App.exe" ]; then
