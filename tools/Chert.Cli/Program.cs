@@ -62,6 +62,7 @@ internal static class Program
             "protocol" or "--protocoltest" or "protocoltest"
                 or "--issue-token" or "protocol-token" or "--trust" or "--untrust" or "--list-trust"
                 => ProtocolCommand(rest),
+            "push-screenshot" or "clipboard-set" => ProtocolCommand([cmd, .. rest]),
             "version" or "--version" => Version(sub),
             "help" or "--help" or "-h" => Help(sub),
             _ => UnknownCommand(cmd)
@@ -929,6 +930,7 @@ internal static class Program
         Console.WriteLine("  logs       [--list] [--file <名>] [--lines N]   查看日志");
         Console.WriteLine("  completion <bash|powershell|zsh>                输出 Shell 补全脚本");
         Console.WriteLine("  protocol   [--port N] [--auto-consent]          RLRS-Protocol /rlrs 控制面（rlrs.chert）");
+        Console.WriteLine("  push-screenshot <file> [--url ...] [--token ...] [--data-port N]  经 Pumice 推送截图到 Cobble 剪贴板");
         Console.WriteLine("  --protocoltest                                  RLRS-Protocol 宿主自测");
         Console.WriteLine("  --issue-token / --trust / --untrust / --list-trust  跨进程令牌与信任管理");
         Console.WriteLine("  version");

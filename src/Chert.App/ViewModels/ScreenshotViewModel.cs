@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
 using Chert.Core.Mvvm;
+using Chert.Core.Services.Protocol;
 using Chert.Core.Toolbox;
 using Chert.App.Services;
 
@@ -42,12 +43,14 @@ public class ScreenshotViewModel : ObservableObject
     public ICommand RefreshCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand PackageCommand { get; }
+    public ICommand PushToCobbleCommand { get; }
 
     public ScreenshotViewModel()
     {
         RefreshCommand = new RelayCommand(_ => Refresh());
         DeleteCommand = new RelayCommand(_ => Delete());
         PackageCommand = new RelayCommand(_ => Package());
+        PushToCobbleCommand = new AsyncRelayCommand(_ => PushToCobbleAsync());
         Refresh();
     }
 
@@ -78,5 +81,31 @@ public class ScreenshotViewModel : ObservableObject
         var zip = Path.Combine(dest, $"mclcs_screenshots_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
         ScreenshotManager.Package(paths, zip);
         StatusMessage = $"已打包 {paths.Count} 张截图到 {zip}";
+    }
+
+    /// <summary>把选中的第一张截图经 Pumice 数据面 + RLRS-Protocol 推到 Cobble 剪贴板（#9 主叫侧）。</summary>
+    private async Task PushToCobbleAsync()
+    {
+        string? path = Shots.Where(s => s.IsSelected).Select(s => s.FullPath).FirstOrDefault();
+        if (path is null) { SetStatus("请先勾选一张要推送到 Cobble 的截图"); return; }
+        SetStatus("正在经 Pumice 推送到 Cobble 剪贴板…");
+        try
+        {
+            var result = await Task.Run(() => CobbleClipboardSender.PushFileAsync(path)).ConfigureAwait(false);
+            SetStatus($"已推送 {result.Bytes} 字节到 Cobble 剪贴板（{result.Mime}）");
+        }
+        catch (Exception ex)
+        {
+            SetStatus("推送到 Cobble 失败：" + ex.Message);
+        }
+    }
+
+    private void SetStatus(string message)
+    {
+        var app = System.Windows.Application.Current;
+        if (app is not null && !app.Dispatcher.CheckAccess())
+            app.Dispatcher.Invoke(() => StatusMessage = message);
+        else
+            StatusMessage = message;
     }
 }

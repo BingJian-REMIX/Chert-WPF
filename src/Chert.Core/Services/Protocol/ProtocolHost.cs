@@ -58,6 +58,9 @@ public sealed class ProtocolHost : IAsyncDisposable, IDisposable
     private bool _registered;
     private bool _disposed;
 
+    /// <summary>当前进程中运行中的宿主；供 Chert 主叫侧复用发现面目录定位 rlrs.cobble。</summary>
+    public static ProtocolHost? Active { get; private set; }
+
     /// <summary>能力清单直接取自 SDK 内嵌的权威能力注册表，避免与 SPEC 漂移。</summary>
     public static string[] DeclaredCapabilities()
         => CapabilityRegistry.Default.GetDeclaredCapabilities(AppIds.Chert).ToArray();
@@ -117,6 +120,7 @@ public sealed class ProtocolHost : IAsyncDisposable, IDisposable
 
         if (_options.StartDiscovery) TryStartDiscovery();
         if (_options.RegisterPumice) TryRegisterPumice();
+        Active = this;
 
         LogInfo($"Protocol 宿主启动：{ControlUrl} device={_deviceId} caps=[{string.Join(",", _capabilities)}] " +
                 $"pumice={_registered} discovery={DiscoveryActive}");
@@ -126,6 +130,7 @@ public sealed class ProtocolHost : IAsyncDisposable, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (ReferenceEquals(Active, this)) Active = null;
         if (_registered)
         {
             try { await _bridge.UnregisterServiceAsync(AppIds.Chert, "chert.exe").ConfigureAwait(false); }

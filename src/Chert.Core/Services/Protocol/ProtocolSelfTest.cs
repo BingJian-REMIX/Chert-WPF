@@ -1,5 +1,10 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
 using Rlrs.Protocol;
 
 namespace Chert.Core.Services.Protocol;
@@ -152,6 +157,8 @@ public static class ProtocolSelfTest
 
             client.DisconnectAsync().GetAwaiter().GetResult();
             host.StopAsync().GetAwaiter().GetResult();
+
+            RunCobblePushChecks(Check, stateDir).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -165,5 +172,194 @@ public static class ProtocolSelfTest
 
         log.AppendLine($"=== 合计 {pass} PASS / {fail} FAIL ===");
         return log.ToString();
+    }
+
+    /// <summary>
+    /// Chert 主叫侧（#9）验证：用与 CobbleProtocolHost 一致的 /rlrs + xfer sink 契约，
+    /// 走真实 WebSocket 与 TCP 数据面，校验多段 action、L2 令牌、SHA-256 与错误路径。
+    /// </summary>
+    private static async Task RunCobblePushChecks(Action<string, bool, string> check, string stateDir)
+    {
+        const string action = "cobble.clipboard.set";
+        const string cobbleDevice = "cccccccc-dddd-4eee-8fff-111111111111";
+        string callerDevice = ProtocolState.LoadOrCreateDeviceId(null, stateDir);
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4];
+        string sha = Convert.ToHexStringLower(SHA256.HashData(png));
+
+        var authority = new DefaultTokenAuthority(RandomNumberGenerator.GetBytes(32));
+        var trust = new TrustPolicy(new AllowAllConsent());
+        trust.Trust(AppIds.Chert, callerDevice);
+        var authorizer = new RequestAuthorizer(authority, trust);
+        var cobbleSelf = new Endpoint(AppIds.Cobble, cobbleDevice);
+        var server = new RlrsServer(cobbleSelf, [action], authorizer,
+            options: new RlrsServerOptions { Port = 0 });
+        void C(string name, bool ok, string detail = "") => check(name, ok, detail);
+        await using var sink = new StubTransferSink();
+        string? receivedMime = null;
+
+        server.RequestReceived += async (msg, _) =>
+        {
+            try
+            {
+                if (msg.Action != action)
+                    return (ResponseStatuses.Error, null, new ProtocolError(ErrorCodes.CapabilityMissing, "不支持的 action"));
+                JsonElement p = msg.Params is { ValueKind: JsonValueKind.Object } o ? o : default;
+                string mime = p.TryGetProperty("mime", out var m) ? (m.GetString() ?? "") : "";
+                string expected = p.TryGetProperty("sha256", out var s) ? (s.GetString() ?? "") : "";
+                byte[] bytes = await sink.WaitAsync(TimeSpan.FromSeconds(10));
+                receivedMime = mime;
+                if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(bytes)), expected, StringComparison.OrdinalIgnoreCase))
+                    return (ResponseStatuses.Error, null, new ProtocolError(ErrorCodes.HashMismatch, "SHA-256 不一致"));
+                return (ResponseStatuses.Ok,
+                    new { applied = true, mime, bytes = bytes.Length, history_id = Guid.NewGuid().ToString("D") },
+                    null);
+            }
+            catch (Exception ex)
+            {
+                return (ResponseStatuses.Error, null, new ProtocolError(ErrorCodes.Busy, ex.Message));
+            }
+        };
+        await server.StartAsync();
+        try
+        {
+            string token = authority.IssueToken(new AuthToken(AppIds.Chert, callerDevice, [action],
+                AccessLevel.L2, DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds(), Guid.NewGuid().ToString("N")));
+            var options = new CobblePushOptions
+            {
+                ControlUrl = server.ControlUrl,
+                Token = token,
+                DataPort = sink.Port,
+                TargetDeviceId = cobbleDevice,
+                StateDirectory = stateDir,
+            };
+
+            C("SDK 1.0.1 接受多段 action cobble.clipboard.set",
+                ActionNames.IsValid(action), action);
+            C("MimeForFile 识别截图与文本并拒绝未知类型",
+                CobbleClipboardSender.MimeForFile("shot.png") == "image/png"
+                && CobbleClipboardSender.MimeForFile("note.txt") == "text/plain");
+            try
+            {
+                CobbleClipboardSender.MimeForFile("malware.exe");
+                C("未知文件类型被拒", false);
+            }
+            catch (ProtocolException ex)
+            {
+                C("未知文件类型被拒", ex.Code == ErrorCodes.InvalidParams);
+            }
+
+            var result = await CobbleClipboardSender.PushBytesAsync(png, "image/png", "chert-shot.png", options);
+            C("主叫经 xfer 数据面 + /rlrs L2 推送截图成功",
+                result.Applied && result.Bytes == png.Length && result.Mime == "image/png" && receivedMime == "image/png",
+                $"bytes={result.Bytes} transfer={result.TransferId:D}");
+
+            await using (var noAuth = new RlrsClient(new Endpoint(AppIds.Chert, callerDevice)))
+            {
+                await noAuth.ConnectAsync(server.ControlUrl);
+                var denied = await noAuth.SendRequestAsync(cobbleSelf, action,
+                    new { mime = "image/png", transfer_id = Guid.NewGuid().ToString("D"), sha256 = sha });
+                C("无令牌调用 cobble.clipboard.set 被拒 E_AUTH_REQUIRED",
+                    denied.Error?.Code == ErrorCodes.AuthRequired, denied.Error?.Message ?? "");
+            }
+
+            byte[] wrong = [0x89, 0x50, 0x4E, 0x47, 9, 9, 9, 9];
+            await using (var badHash = new RlrsClient(new Endpoint(AppIds.Chert, callerDevice)))
+            {
+                await badHash.ConnectAsync(server.ControlUrl);
+                var transfer = Guid.NewGuid();
+                using (var tcp = new TcpClient())
+                {
+                    await tcp.ConnectAsync("127.0.0.1", sink.Port);
+                    await tcp.GetStream().WriteAsync(wrong);
+                }
+                var resp = await badHash.SendRequestAsync(cobbleSelf, action,
+                    new { mime = "image/png", transfer_id = transfer.ToString("D"), sha256 = sha },
+                    new AuthInfo(Token: token));
+                C("SHA-256 不匹配被拒 E_HASH_MISMATCH",
+                    resp.Error?.Code == ErrorCodes.HashMismatch, resp.Error?.Message ?? "");
+            }
+
+            try
+            {
+                await CobbleClipboardSender.PushBytesAsync(png, "application/octet-stream", "x.bin", options);
+                C("非法 mime 本地拒绝", false);
+            }
+            catch (ProtocolException ex)
+            {
+                C("非法 mime 本地拒绝", ex.Code == ErrorCodes.InvalidParams);
+            }
+
+            try
+            {
+                await CobbleClipboardSender.PushBytesAsync(png, "image/png", "x.png",
+                    options with { DataPort = null, TransferId = Guid.NewGuid(), PumiceHttpPort = 1 });
+                C("缺少 xfer 数据面时明确报错", false);
+            }
+            catch (ProtocolException ex)
+            {
+                C("缺少 xfer 数据面时明确报错",
+                    ex.Code == ErrorCodes.NotFound && ex.Message.Contains("PrepareTransferAsync", StringComparison.Ordinal),
+                    ex.Message);
+            }
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    private sealed class AllowAllConsent : IUserConsent
+    {
+        public Task<bool> AuthorizeAsync(Endpoint caller, string action, AccessLevel level, CancellationToken ct)
+            => Task.FromResult(true);
+    }
+
+    private sealed class StubTransferSink : IAsyncDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly Channel<byte[]> _channel = Channel.CreateUnbounded<byte[]>();
+        private readonly CancellationTokenSource _cts = new();
+        private readonly Task _loop;
+
+        public int Port { get; }
+
+        public StubTransferSink()
+        {
+            _listener.Start();
+            Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _loop = Task.Run(AcceptLoopAsync);
+        }
+
+        public async Task<byte[]> WaitAsync(TimeSpan timeout)
+            => await _channel.Reader.ReadAsync(_cts.Token).AsTask().WaitAsync(timeout);
+
+        private async Task AcceptLoopAsync()
+        {
+            try
+            {
+                while (!_cts.IsCancellationRequested)
+                {
+                    using var client = await _listener.AcceptTcpClientAsync(_cts.Token);
+                    await using var stream = client.GetStream();
+                    using var ms = new MemoryStream();
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = await stream.ReadAsync(buffer, _cts.Token)) > 0)
+                        ms.Write(buffer, 0, read);
+                    await _channel.Writer.WriteAsync(ms.ToArray(), _cts.Token);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception) { _channel.Writer.TryComplete(); }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _cts.Cancel();
+            try { _listener.Stop(); } catch { }
+            try { await _loop; } catch { }
+            _channel.Writer.TryComplete();
+            _cts.Dispose();
+        }
     }
 }
